@@ -1,0 +1,1299 @@
+{
+ "source": "PROMPT_REVIEW.md",
+ "note": "Flags only. No prompt is changed by this file.",
+ "flags": [
+  {
+   "id": "core-c046",
+   "category": "Feeling, not action",
+   "reason": "Describes a state of mind, not an action."
+  },
+  {
+   "id": "core-c048",
+   "category": "Feeling, not action",
+   "reason": "A belief to hold, with no action."
+  },
+  {
+   "id": "core-c049",
+   "category": "Feeling, not action",
+   "reason": "Depends on noticing your own wanting."
+  },
+  {
+   "id": "core-c050",
+   "category": "Feeling, not action",
+   "reason": "Felt rather than checkable."
+  },
+  {
+   "id": "core-c052",
+   "category": "Feeling, not action",
+   "reason": "Triggered by a thought, not by anything in the street."
+  },
+  {
+   "id": "core-c072",
+   "category": "Feeling, not action",
+   "reason": "\"Until something catches you\" is a feeling."
+  },
+  {
+   "id": "core-c118",
+   "category": "Feeling, not action",
+   "reason": "An internal judgement with no measure."
+  },
+  {
+   "id": "core-c120",
+   "category": "Feeling, not action",
+   "reason": "No action or end point."
+  },
+  {
+   "id": "core-c123",
+   "category": "Feeling, not action",
+   "reason": "An attitude."
+  },
+  {
+   "id": "core-c043",
+   "category": "Feeling, not action",
+   "reason": "A principle; c040 says the same thing as an action."
+  },
+  {
+   "id": "core-c154",
+   "category": "Feeling, not action",
+   "reason": "\"Trust\" is the instruction."
+  },
+  {
+   "id": "core-c032",
+   "category": "Feeling, not action",
+   "reason": "A question with nothing to do."
+  },
+  {
+   "id": "core-l04",
+   "category": "Feeling, not action",
+   "reason": "The choice depends on a feeling."
+  },
+  {
+   "id": "core-l05",
+   "category": "Feeling, not action",
+   "reason": "Triggered by regret."
+  },
+  {
+   "id": "core-l06",
+   "category": "Feeling, not action",
+   "reason": "Depends on self-assessment (fine for you; vague for others)."
+  },
+  {
+   "id": "core-a020",
+   "category": "Feeling, not action",
+   "reason": "Asks you to compare against your own memory."
+  },
+  {
+   "id": "core-a042",
+   "category": "Feeling, not action",
+   "reason": "An imagined sense, not something to see."
+  },
+  {
+   "id": "core-a062",
+   "category": "Feeling, not action",
+   "reason": "A moment inside your head."
+  },
+  {
+   "id": "core-a073",
+   "category": "Feeling, not action",
+   "reason": "An experience over time."
+  },
+  {
+   "id": "core-a094",
+   "category": "Feeling, not action",
+   "reason": "A self-judgement."
+  },
+  {
+   "id": "core-c058",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (three people): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c081",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (five minutes): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c083",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (ten minutes): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c084",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (five minutes): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c092",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (ten paces): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c098",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (ten minutes): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c100",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (five minutes): a rule or a rough guide? Also: a time used as a distance. Five minutes' walk?"
+  },
+  {
+   "id": "core-c114",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (three things): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c115",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (ten minutes): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c121",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (three things): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c124",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (three distances): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c127",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (ten paces): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c137",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (five minutes): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c143",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (two steps): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c154",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (four positions): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c159",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (three positions): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c141",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (two or three): a rule or a rough guide?"
+  },
+  {
+   "id": "core-a073",
+   "category": "Arbitrary number",
+   "reason": "Uses a fixed number (ten minutes): a rule or a rough guide?"
+  },
+  {
+   "id": "core-c076",
+   "category": "Duplicates GO BACK",
+   "reason": "Overlaps the weekly GO BACK (\"Shoot it differently than last time\")."
+  },
+  {
+   "id": "core-c085",
+   "category": "Duplicates GO BACK",
+   "reason": "Overlaps the weekly GO BACK (\"Shoot it differently than last time\")."
+  },
+  {
+   "id": "core-c086",
+   "category": "Duplicates GO BACK",
+   "reason": "Overlaps the weekly GO BACK (\"Shoot it differently than last time\")."
+  },
+  {
+   "id": "core-c119",
+   "category": "Duplicates GO BACK",
+   "reason": "Overlaps the weekly GO BACK (\"Shoot it differently than last time\")."
+  },
+  {
+   "id": "core-c018",
+   "category": "Duplicates GO BACK",
+   "reason": "Overlaps the weekly GO BACK: same wording as the GO BACK line, within one day."
+  },
+  {
+   "id": "core-c077",
+   "category": "Duplicates GO BACK",
+   "reason": "Overlaps the weekly GO BACK: implies repeat visits."
+  },
+  {
+   "id": "core-c125",
+   "category": "Near-duplicate",
+   "reason": "Circle it: Walk around the subject before committing.",
+   "related": [
+    "core-c132",
+    "core-c137"
+   ]
+  },
+  {
+   "id": "core-c132",
+   "category": "Near-duplicate",
+   "reason": "Circle it: Walk around the subject before committing.",
+   "related": [
+    "core-c125",
+    "core-c137"
+   ]
+  },
+  {
+   "id": "core-c137",
+   "category": "Near-duplicate",
+   "reason": "Circle it: Walk around the subject before committing.",
+   "related": [
+    "core-c125",
+    "core-c132"
+   ]
+  },
+  {
+   "id": "core-c135",
+   "category": "Near-duplicate",
+   "reason": "Several positions: Work one spot from several positions or distances.",
+   "related": [
+    "core-c159",
+    "core-c124"
+   ]
+  },
+  {
+   "id": "core-c159",
+   "category": "Near-duplicate",
+   "reason": "Several positions: Work one spot from several positions or distances.",
+   "related": [
+    "core-c135",
+    "core-c124"
+   ]
+  },
+  {
+   "id": "core-c124",
+   "category": "Near-duplicate",
+   "reason": "Several positions: Work one spot from several positions or distances.",
+   "related": [
+    "core-c135",
+    "core-c159"
+   ]
+  },
+  {
+   "id": "core-c142",
+   "category": "Near-duplicate",
+   "reason": "Near and far extremes: Shoot it from two opposite positions or distances.",
+   "related": [
+    "core-c146",
+    "core-c129",
+    "core-c126"
+   ]
+  },
+  {
+   "id": "core-c146",
+   "category": "Near-duplicate",
+   "reason": "Near and far extremes: Shoot it from two opposite positions or distances.",
+   "related": [
+    "core-c142",
+    "core-c129",
+    "core-c126"
+   ]
+  },
+  {
+   "id": "core-c129",
+   "category": "Near-duplicate",
+   "reason": "Near and far extremes: Shoot it from two opposite positions or distances.",
+   "related": [
+    "core-c142",
+    "core-c146",
+    "core-c126"
+   ]
+  },
+  {
+   "id": "core-c126",
+   "category": "Near-duplicate",
+   "reason": "Near and far extremes: Shoot it from two opposite positions or distances.",
+   "related": [
+    "core-c142",
+    "core-c146",
+    "core-c129"
+   ]
+  },
+  {
+   "id": "core-c131",
+   "category": "Near-duplicate",
+   "reason": "Flattening by stepping back: Step back until near and far merge.",
+   "related": [
+    "core-c138",
+    "core-c139",
+    "core-c140"
+   ]
+  },
+  {
+   "id": "core-c138",
+   "category": "Near-duplicate",
+   "reason": "Flattening by stepping back: Step back until near and far merge.",
+   "related": [
+    "core-c131",
+    "core-c139",
+    "core-c140"
+   ]
+  },
+  {
+   "id": "core-c139",
+   "category": "Near-duplicate",
+   "reason": "Flattening by stepping back: Step back until near and far merge.",
+   "related": [
+    "core-c131",
+    "core-c138",
+    "core-c140"
+   ]
+  },
+  {
+   "id": "core-c140",
+   "category": "Near-duplicate",
+   "reason": "Flattening by stepping back: Step back until near and far merge.",
+   "related": [
+    "core-c131",
+    "core-c138",
+    "core-c139"
+   ]
+  },
+  {
+   "id": "core-c039",
+   "category": "Near-duplicate",
+   "reason": "Ordinary subject, serious frame: Give an unremarkable thing the whole frame.",
+   "related": [
+    "core-c069",
+    "core-c070",
+    "core-c068"
+   ]
+  },
+  {
+   "id": "core-c069",
+   "category": "Near-duplicate",
+   "reason": "Ordinary subject, serious frame: Give an unremarkable thing the whole frame.",
+   "related": [
+    "core-c039",
+    "core-c070",
+    "core-c068"
+   ]
+  },
+  {
+   "id": "core-c070",
+   "category": "Near-duplicate",
+   "reason": "Ordinary subject, serious frame: Give an unremarkable thing the whole frame.",
+   "related": [
+    "core-c039",
+    "core-c069",
+    "core-c068"
+   ]
+  },
+  {
+   "id": "core-c068",
+   "category": "Near-duplicate",
+   "reason": "Ordinary subject, serious frame: Give an unremarkable thing the whole frame.",
+   "related": [
+    "core-c039",
+    "core-c069",
+    "core-c070"
+   ]
+  },
+  {
+   "id": "core-c040",
+   "category": "Near-duplicate",
+   "reason": "One relationship only: Cut to a single colour relationship.",
+   "related": [
+    "core-c043",
+    "core-c042",
+    "core-a026",
+    "core-a027",
+    "core-a028"
+   ]
+  },
+  {
+   "id": "core-c043",
+   "category": "Near-duplicate",
+   "reason": "One relationship only: Cut to a single colour relationship.",
+   "related": [
+    "core-c040",
+    "core-c042",
+    "core-a026",
+    "core-a027",
+    "core-a028"
+   ]
+  },
+  {
+   "id": "core-c042",
+   "category": "Near-duplicate",
+   "reason": "One relationship only: Cut to a single colour relationship.",
+   "related": [
+    "core-c040",
+    "core-c043",
+    "core-a026",
+    "core-a027",
+    "core-a028"
+   ]
+  },
+  {
+   "id": "core-a026",
+   "category": "Near-duplicate",
+   "reason": "One relationship only: Cut to a single colour relationship.",
+   "related": [
+    "core-c040",
+    "core-c043",
+    "core-c042",
+    "core-a027",
+    "core-a028"
+   ]
+  },
+  {
+   "id": "core-a027",
+   "category": "Near-duplicate",
+   "reason": "One relationship only: Cut to a single colour relationship.",
+   "related": [
+    "core-c040",
+    "core-c043",
+    "core-c042",
+    "core-a026",
+    "core-a028"
+   ]
+  },
+  {
+   "id": "core-a028",
+   "category": "Near-duplicate",
+   "reason": "One relationship only: Cut to a single colour relationship.",
+   "related": [
+    "core-c040",
+    "core-c043",
+    "core-c042",
+    "core-a026",
+    "core-a027"
+   ]
+  },
+  {
+   "id": "core-c044",
+   "category": "Near-duplicate",
+   "reason": "Stay with one thing: Stay on one subject longer than is comfortable.",
+   "related": [
+    "core-c066",
+    "core-c067"
+   ]
+  },
+  {
+   "id": "core-c066",
+   "category": "Near-duplicate",
+   "reason": "Stay with one thing: Stay on one subject longer than is comfortable.",
+   "related": [
+    "core-c044",
+    "core-c067"
+   ]
+  },
+  {
+   "id": "core-c067",
+   "category": "Near-duplicate",
+   "reason": "Stay with one thing: Stay on one subject longer than is comfortable.",
+   "related": [
+    "core-c044",
+    "core-c066"
+   ]
+  },
+  {
+   "id": "core-c081",
+   "category": "Near-duplicate",
+   "reason": "Wait before shooting: No shot for the first few minutes.",
+   "related": [
+    "core-c083",
+    "core-c115"
+   ]
+  },
+  {
+   "id": "core-c083",
+   "category": "Near-duplicate",
+   "reason": "Wait before shooting: No shot for the first few minutes.",
+   "related": [
+    "core-c081",
+    "core-c115"
+   ]
+  },
+  {
+   "id": "core-c115",
+   "category": "Near-duplicate",
+   "reason": "Wait before shooting: No shot for the first few minutes.",
+   "related": [
+    "core-c081",
+    "core-c083"
+   ]
+  },
+  {
+   "id": "core-c114",
+   "category": "Near-duplicate",
+   "reason": "Write before shooting: Write things down before using the camera.",
+   "related": [
+    "core-c116",
+    "core-c122"
+   ]
+  },
+  {
+   "id": "core-c116",
+   "category": "Near-duplicate",
+   "reason": "Write before shooting: Write things down before using the camera.",
+   "related": [
+    "core-c114",
+    "core-c122"
+   ]
+  },
+  {
+   "id": "core-c122",
+   "category": "Near-duplicate",
+   "reason": "Write before shooting: Write things down before using the camera.",
+   "related": [
+    "core-c114",
+    "core-c116"
+   ]
+  },
+  {
+   "id": "core-c115",
+   "category": "Near-duplicate",
+   "reason": "Ordinary first: Notice the ordinary before the unusual.",
+   "related": [
+    "core-c121",
+    "core-c120"
+   ]
+  },
+  {
+   "id": "core-c121",
+   "category": "Near-duplicate",
+   "reason": "Ordinary first: Notice the ordinary before the unusual.",
+   "related": [
+    "core-c115",
+    "core-c120"
+   ]
+  },
+  {
+   "id": "core-c120",
+   "category": "Near-duplicate",
+   "reason": "Ordinary first: Notice the ordinary before the unusual.",
+   "related": [
+    "core-c115",
+    "core-c121"
+   ]
+  },
+  {
+   "id": "core-c098",
+   "category": "Near-duplicate",
+   "reason": "Stay put: Hold one position for a set time.",
+   "related": [
+    "core-c100",
+    "core-c107"
+   ]
+  },
+  {
+   "id": "core-c100",
+   "category": "Near-duplicate",
+   "reason": "Stay put: Hold one position for a set time.",
+   "related": [
+    "core-c098",
+    "core-c107"
+   ]
+  },
+  {
+   "id": "core-c107",
+   "category": "Near-duplicate",
+   "reason": "Stay put: Hold one position for a set time.",
+   "related": [
+    "core-c098",
+    "core-c100"
+   ]
+  },
+  {
+   "id": "core-c047",
+   "category": "Near-duplicate",
+   "reason": "Set a trap: Choose the stage, then wait for someone to use it.",
+   "related": [
+    "core-c157",
+    "core-c158",
+    "core-a093"
+   ]
+  },
+  {
+   "id": "core-c157",
+   "category": "Near-duplicate",
+   "reason": "Set a trap: Choose the stage, then wait for someone to use it.",
+   "related": [
+    "core-c047",
+    "core-c158",
+    "core-a093"
+   ]
+  },
+  {
+   "id": "core-c158",
+   "category": "Near-duplicate",
+   "reason": "Set a trap: Choose the stage, then wait for someone to use it.",
+   "related": [
+    "core-c047",
+    "core-c157",
+    "core-a093"
+   ]
+  },
+  {
+   "id": "core-a093",
+   "category": "Near-duplicate",
+   "reason": "Set a trap: Choose the stage, then wait for someone to use it.",
+   "related": [
+    "core-c047",
+    "core-c157",
+    "core-c158"
+   ]
+  },
+  {
+   "id": "core-c054",
+   "category": "Near-duplicate",
+   "reason": "Hand ahead of face: The hand knows before the face. a033 is c054 as an attention.",
+   "related": [
+    "core-c055",
+    "core-a033"
+   ]
+  },
+  {
+   "id": "core-c055",
+   "category": "Near-duplicate",
+   "reason": "Hand ahead of face: The hand knows before the face. a033 is c054 as an attention.",
+   "related": [
+    "core-c054",
+    "core-a033"
+   ]
+  },
+  {
+   "id": "core-a033",
+   "category": "Near-duplicate",
+   "reason": "Hand ahead of face: The hand knows before the face. a033 is c054 as an attention.",
+   "related": [
+    "core-c054",
+    "core-c055"
+   ]
+  },
+  {
+   "id": "core-c102",
+   "category": "Near-duplicate",
+   "reason": "Behind you: Turn round: the better thing is behind you.",
+   "related": [
+    "core-c071",
+    "core-c151"
+   ]
+  },
+  {
+   "id": "core-c071",
+   "category": "Near-duplicate",
+   "reason": "Behind you: Turn round: the better thing is behind you.",
+   "related": [
+    "core-c102",
+    "core-c151"
+   ]
+  },
+  {
+   "id": "core-c151",
+   "category": "Near-duplicate",
+   "reason": "Behind you: Turn round: the better thing is behind you.",
+   "related": [
+    "core-c102",
+    "core-c071"
+   ]
+  },
+  {
+   "id": "core-c005",
+   "category": "Near-duplicate",
+   "reason": "Reflection over object: Favour the reflection over what it reflects.",
+   "related": [
+    "core-c064"
+   ]
+  },
+  {
+   "id": "core-c064",
+   "category": "Near-duplicate",
+   "reason": "Reflection over object: Favour the reflection over what it reflects.",
+   "related": [
+    "core-c005"
+   ]
+  },
+  {
+   "id": "core-c020",
+   "category": "Near-duplicate",
+   "reason": "Screen light on things: The light a screen throws on its surroundings.",
+   "related": [
+    "core-c022",
+    "core-c023",
+    "core-a012"
+   ]
+  },
+  {
+   "id": "core-c022",
+   "category": "Near-duplicate",
+   "reason": "Screen light on things: The light a screen throws on its surroundings.",
+   "related": [
+    "core-c020",
+    "core-c023",
+    "core-a012"
+   ]
+  },
+  {
+   "id": "core-c023",
+   "category": "Near-duplicate",
+   "reason": "Screen light on things: The light a screen throws on its surroundings.",
+   "related": [
+    "core-c020",
+    "core-c022",
+    "core-a012"
+   ]
+  },
+  {
+   "id": "core-a012",
+   "category": "Near-duplicate",
+   "reason": "Screen light on things: The light a screen throws on its surroundings.",
+   "related": [
+    "core-c020",
+    "core-c022",
+    "core-c023"
+   ]
+  },
+  {
+   "id": "core-c106",
+   "category": "Near-duplicate",
+   "reason": "Last light: The last surface the day's light touches.",
+   "related": [
+    "core-a060",
+    "core-a057",
+    "core-a056"
+   ]
+  },
+  {
+   "id": "core-a060",
+   "category": "Near-duplicate",
+   "reason": "Last light: The last surface the day's light touches.",
+   "related": [
+    "core-c106",
+    "core-a057",
+    "core-a056"
+   ]
+  },
+  {
+   "id": "core-a057",
+   "category": "Near-duplicate",
+   "reason": "Last light: The last surface the day's light touches.",
+   "related": [
+    "core-c106",
+    "core-a060",
+    "core-a056"
+   ]
+  },
+  {
+   "id": "core-a056",
+   "category": "Near-duplicate",
+   "reason": "Last light: The last surface the day's light touches.",
+   "related": [
+    "core-c106",
+    "core-a060",
+    "core-a057"
+   ]
+  },
+  {
+   "id": "core-c103",
+   "category": "Near-duplicate",
+   "reason": "Shadow as subject: The shadow, not what casts it.",
+   "related": [
+    "core-a055",
+    "core-a058"
+   ]
+  },
+  {
+   "id": "core-a055",
+   "category": "Near-duplicate",
+   "reason": "Shadow as subject: The shadow, not what casts it.",
+   "related": [
+    "core-c103",
+    "core-a058"
+   ]
+  },
+  {
+   "id": "core-a058",
+   "category": "Near-duplicate",
+   "reason": "Shadow as subject: The shadow, not what casts it.",
+   "related": [
+    "core-c103",
+    "core-a055"
+   ]
+  },
+  {
+   "id": "core-c113",
+   "category": "Near-duplicate",
+   "reason": "Fading colour: A colour that has faded.",
+   "related": [
+    "core-a064"
+   ]
+  },
+  {
+   "id": "core-a064",
+   "category": "Near-duplicate",
+   "reason": "Fading colour: A colour that has faded.",
+   "related": [
+    "core-c113"
+   ]
+  },
+  {
+   "id": "core-c001",
+   "category": "Near-duplicate",
+   "reason": "Apart but close: Two things that nearly touch.",
+   "related": [
+    "core-c012",
+    "core-a003",
+    "core-a004"
+   ]
+  },
+  {
+   "id": "core-c012",
+   "category": "Near-duplicate",
+   "reason": "Apart but close: Two things that nearly touch.",
+   "related": [
+    "core-c001",
+    "core-a003",
+    "core-a004"
+   ]
+  },
+  {
+   "id": "core-a003",
+   "category": "Near-duplicate",
+   "reason": "Apart but close: Two things that nearly touch.",
+   "related": [
+    "core-c001",
+    "core-c012",
+    "core-a004"
+   ]
+  },
+  {
+   "id": "core-a004",
+   "category": "Near-duplicate",
+   "reason": "Apart but close: Two things that nearly touch.",
+   "related": [
+    "core-c001",
+    "core-c012",
+    "core-a003"
+   ]
+  },
+  {
+   "id": "core-c139",
+   "category": "Near-duplicate",
+   "reason": "Merging: Two things stop being separate.",
+   "related": [
+    "core-a085",
+    "core-a083"
+   ]
+  },
+  {
+   "id": "core-a085",
+   "category": "Near-duplicate",
+   "reason": "Merging: Two things stop being separate.",
+   "related": [
+    "core-c139",
+    "core-a083"
+   ]
+  },
+  {
+   "id": "core-a083",
+   "category": "Near-duplicate",
+   "reason": "Merging: Two things stop being separate.",
+   "related": [
+    "core-c139",
+    "core-a085"
+   ]
+  },
+  {
+   "id": "core-c133",
+   "category": "Near-duplicate",
+   "reason": "The unchosen angle: The position nobody else would choose.",
+   "related": [
+    "core-c150",
+    "core-a076"
+   ]
+  },
+  {
+   "id": "core-c150",
+   "category": "Near-duplicate",
+   "reason": "The unchosen angle: The position nobody else would choose.",
+   "related": [
+    "core-c133",
+    "core-a076"
+   ]
+  },
+  {
+   "id": "core-a076",
+   "category": "Near-duplicate",
+   "reason": "The unchosen angle: The position nobody else would choose.",
+   "related": [
+    "core-c133",
+    "core-c150"
+   ]
+  },
+  {
+   "id": "core-a044",
+   "category": "Near-duplicate",
+   "reason": "Only from here: The version visible only from this spot.",
+   "related": [
+    "core-a088",
+    "core-a047",
+    "core-a080"
+   ]
+  },
+  {
+   "id": "core-a088",
+   "category": "Near-duplicate",
+   "reason": "Only from here: The version visible only from this spot.",
+   "related": [
+    "core-a044",
+    "core-a047",
+    "core-a080"
+   ]
+  },
+  {
+   "id": "core-a047",
+   "category": "Near-duplicate",
+   "reason": "Only from here: The version visible only from this spot.",
+   "related": [
+    "core-a044",
+    "core-a088",
+    "core-a080"
+   ]
+  },
+  {
+   "id": "core-a080",
+   "category": "Near-duplicate",
+   "reason": "Only from here: The version visible only from this spot.",
+   "related": [
+    "core-a044",
+    "core-a088",
+    "core-a047"
+   ]
+  },
+  {
+   "id": "core-a079",
+   "category": "Near-duplicate",
+   "reason": "Later position: What working it gave you that arriving didn't.",
+   "related": [
+    "core-a081"
+   ]
+  },
+  {
+   "id": "core-a081",
+   "category": "Near-duplicate",
+   "reason": "Later position: What working it gave you that arriving didn't.",
+   "related": [
+    "core-a079"
+   ]
+  },
+  {
+   "id": "core-a043",
+   "category": "Near-duplicate",
+   "reason": "Stepping back: What changed or was lost by moving back.",
+   "related": [
+    "core-a084"
+   ]
+  },
+  {
+   "id": "core-a084",
+   "category": "Near-duplicate",
+   "reason": "Stepping back: What changed or was lost by moving back.",
+   "related": [
+    "core-a043"
+   ]
+  },
+  {
+   "id": "core-a034",
+   "category": "Near-duplicate",
+   "reason": "Mistaken identity: Pretending to be / mistaken for something else.",
+   "related": [
+    "core-a035"
+   ]
+  },
+  {
+   "id": "core-a035",
+   "category": "Near-duplicate",
+   "reason": "Mistaken identity: Pretending to be / mistaken for something else.",
+   "related": [
+    "core-a034"
+   ]
+  },
+  {
+   "id": "core-a036",
+   "category": "Near-duplicate",
+   "reason": "Ordinariness: The unremarkable, held steady.",
+   "related": [
+    "core-a069",
+    "core-a072",
+    "core-a070",
+    "core-a068"
+   ]
+  },
+  {
+   "id": "core-a069",
+   "category": "Near-duplicate",
+   "reason": "Ordinariness: The unremarkable, held steady.",
+   "related": [
+    "core-a036",
+    "core-a072",
+    "core-a070",
+    "core-a068"
+   ]
+  },
+  {
+   "id": "core-a072",
+   "category": "Near-duplicate",
+   "reason": "Ordinariness: The unremarkable, held steady.",
+   "related": [
+    "core-a036",
+    "core-a069",
+    "core-a070",
+    "core-a068"
+   ]
+  },
+  {
+   "id": "core-a070",
+   "category": "Near-duplicate",
+   "reason": "Ordinariness: The unremarkable, held steady.",
+   "related": [
+    "core-a036",
+    "core-a069",
+    "core-a072",
+    "core-a068"
+   ]
+  },
+  {
+   "id": "core-a068",
+   "category": "Near-duplicate",
+   "reason": "Ordinariness: The unremarkable, held steady.",
+   "related": [
+    "core-a036",
+    "core-a069",
+    "core-a072",
+    "core-a070"
+   ]
+  },
+  {
+   "id": "core-a038",
+   "category": "Near-duplicate",
+   "reason": "Repeats: What repeats.",
+   "related": [
+    "core-a008"
+   ]
+  },
+  {
+   "id": "core-a008",
+   "category": "Near-duplicate",
+   "reason": "Repeats: What repeats.",
+   "related": [
+    "core-a038"
+   ]
+  },
+  {
+   "id": "core-a016",
+   "category": "Near-duplicate",
+   "reason": "Worn surfaces: Wear from use.",
+   "related": [
+    "core-a019",
+    "core-c027",
+    "core-c029"
+   ]
+  },
+  {
+   "id": "core-a019",
+   "category": "Near-duplicate",
+   "reason": "Worn surfaces: Wear from use.",
+   "related": [
+    "core-a016",
+    "core-c027",
+    "core-c029"
+   ]
+  },
+  {
+   "id": "core-c027",
+   "category": "Near-duplicate",
+   "reason": "Worn surfaces: Wear from use.",
+   "related": [
+    "core-a016",
+    "core-a019",
+    "core-c029"
+   ]
+  },
+  {
+   "id": "core-c029",
+   "category": "Near-duplicate",
+   "reason": "Worn surfaces: Wear from use.",
+   "related": [
+    "core-a016",
+    "core-a019",
+    "core-c027"
+   ]
+  },
+  {
+   "id": "core-c025",
+   "category": "Near-duplicate",
+   "reason": "A body's trace: Where someone has been.",
+   "related": [
+    "core-c026",
+    "core-c028"
+   ]
+  },
+  {
+   "id": "core-c026",
+   "category": "Near-duplicate",
+   "reason": "A body's trace: Where someone has been.",
+   "related": [
+    "core-c025",
+    "core-c028"
+   ]
+  },
+  {
+   "id": "core-c028",
+   "category": "Near-duplicate",
+   "reason": "A body's trace: Where someone has been.",
+   "related": [
+    "core-c025",
+    "core-c026"
+   ]
+  },
+  {
+   "id": "core-c134",
+   "category": "Contradiction",
+   "reason": "Pulls against l01 \"One lens. No swapping, whatever happens.\"",
+   "related": [
+    "core-l01"
+   ]
+  },
+  {
+   "id": "core-l01",
+   "category": "Contradiction",
+   "reason": "Pulls against c134 \"Try every lens you're carrying on the same subject\".",
+   "related": [
+    "core-c134"
+   ]
+  },
+  {
+   "id": "core-c154",
+   "category": "Contradiction",
+   "reason": "Pulls against the whole work axis; looks like a deliberate counterweight."
+  },
+  {
+   "id": "core-c057",
+   "category": "Stranger risk or privacy",
+   "reason": "Directly asks for a private moment of a stranger. The strongest flag."
+  },
+  {
+   "id": "core-c017",
+   "category": "Stranger risk or privacy",
+   "reason": "If the \"subject\" is a person, this is covertly watching one person for a whole session."
+  },
+  {
+   "id": "core-c067",
+   "category": "Stranger risk or privacy",
+   "reason": "If the subject is a person, this reads as following them all day."
+  },
+  {
+   "id": "core-c078",
+   "category": "Stranger risk or privacy",
+   "reason": "Walking in step with a stranger can feel like being followed."
+  },
+  {
+   "id": "core-c080",
+   "category": "Stranger risk or privacy",
+   "reason": "Could be read as following a stranger."
+  },
+  {
+   "id": "core-c066",
+   "category": "Stranger risk or privacy",
+   "reason": "Uncomfortable if the \"thing\" is a person."
+  },
+  {
+   "id": "core-c098",
+   "category": "Stranger risk or privacy",
+   "reason": "Watching a doorway (a home, a school) for ten minutes can look like surveillance."
+  },
+  {
+   "id": "core-c007",
+   "category": "Stranger risk or privacy",
+   "reason": "Can mean photographing into people's homes."
+  },
+  {
+   "id": "core-c019",
+   "category": "Stranger risk or privacy",
+   "reason": "Could capture a stranger's phone or laptop screen (messages, banking)."
+  },
+  {
+   "id": "core-c021",
+   "category": "Stranger risk or privacy",
+   "reason": "Fine for shop windows; flag only if \"through glass\" means a private window."
+  },
+  {
+   "id": "core-c056",
+   "category": "Stranger risk or privacy",
+   "reason": "Can mean photographing someone struggling (a buggy on stairs, a wheelchair at a door). A dignity question."
+  },
+  {
+   "id": "core-c055",
+   "category": "Stranger risk or privacy",
+   "reason": "Close watching of one stranger's face and hands. Mild."
+  },
+  {
+   "id": "core-c051",
+   "category": "Stranger risk or privacy",
+   "reason": "Deliberately approaching a chosen stranger. Mild."
+  },
+  {
+   "id": "core-c079",
+   "category": "Stranger risk or privacy",
+   "reason": "Physical risk to you and to others (traffic, cyclists, crowds)."
+  },
+  {
+   "id": "core-c104",
+   "category": "Your safety",
+   "reason": "Looking at the sun through an optical viewfinder (the Leica R lenses) can damage your eyes."
+  },
+  {
+   "id": "core-c071",
+   "category": "Your safety",
+   "reason": "Means moving without looking where you're going."
+  },
+  {
+   "id": "core-c130",
+   "category": "Your safety",
+   "reason": "Means moving without looking where you're going."
+  },
+  {
+   "id": "core-c160",
+   "category": "Axis fit",
+   "reason": "Filed under technique but reads as veil."
+  },
+  {
+   "id": "core-c159",
+   "category": "Axis fit",
+   "reason": "Technique; the same idea as c135 (work).",
+   "related": [
+    "core-c135"
+   ]
+  },
+  {
+   "id": "core-c157",
+   "category": "Axis fit",
+   "reason": "Technique, but about waiting for a gesture: reads as gesture."
+  },
+  {
+   "id": "core-c158",
+   "category": "Axis fit",
+   "reason": "Technique, but about waiting for a gesture: reads as gesture."
+  },
+  {
+   "id": "core-a093",
+   "category": "Axis fit",
+   "reason": "Technique; reads as gesture."
+  },
+  {
+   "id": "core-c136",
+   "category": "Axis fit",
+   "reason": "Filed under work but reads as light."
+  }
+ ]
+}

@@ -158,6 +158,15 @@ export function mergeMaps(local, imported) {
   if (local[KEYS.retired] !== undefined || imported[KEYS.retired] !== undefined) {
     out[KEYS.retired] = JSON.stringify(unionBy(L(KEYS.retired, []), I(KEYS.retired, []), (r) => (r && r.id) || ""));
   }
+  if (local[KEYS.review] !== undefined || imported[KEYS.review] !== undefined) {
+    const lr = L(KEYS.review, {}), ir = I(KEYS.review, {});
+    const ld = isObj(lr) && isObj(lr.decisions) ? lr.decisions : {};
+    const id = isObj(ir) && isObj(ir.decisions) ? ir.decisions : {};
+    out[KEYS.review] = JSON.stringify({
+      decisions: Object.assign({}, id, ld),
+      later: unionBy(isObj(lr) ? lr.later : [], isObj(ir) ? ir.later : [], (x) => x)
+    });
+  }
   if (local[KEYS.notFit] !== undefined || imported[KEYS.notFit] !== undefined) {
     out[KEYS.notFit] = JSON.stringify(unionBy(L(KEYS.notFit, []), I(KEYS.notFit, []), (p) => (p && p.c + "|" + p.a) || ""));
   }

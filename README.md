@@ -31,9 +31,11 @@ public/                  the app (served as static files)
     push.js              Web Push, client side
     notify-settings.js   notification defaults and summary (shared with the server)
     curation.js          RETIRE and DOESN'T FIT (stored by prompt id)
+    review.js            REVIEW of flagged prompts, COPY DECISIONS
     data.js              shades, location lists, seed lenses and hides
   decks/index.json       which decks exist
   decks/core.json        every original prompt, verbatim, with stable ids
+  decks/review.json      the flags from PROMPT_REVIEW.md, as data (built by scripts/build-review.mjs)
   sw.js                  service worker: precache, update line, push display
   manifest.json, icons/, _headers
 worker/                  the server (Cloudflare Worker)
@@ -44,6 +46,7 @@ legacy/                  the original single-file app (served by Netlify)
 netlify.toml             tells Netlify to publish legacy/
 tests/                   unit, server and browser tests
 PROMPT_REVIEW.md         flagged prompts (prompts themselves unchanged)
+scripts/build-review.mjs turns PROMPT_REVIEW.md into public/decks/review.json
 ```
 
 ## Stored data
@@ -72,6 +75,7 @@ windows) copies `fth-push` to `fth-pre-v3-snapshot` first. Import does the same 
 | `fth-decks-enabled` | deck ids switched on |
 | `fth-prompts-retired` | `[{ id, at }]` prompts never drawn again (LOOK > ··· > RETIRE) |
 | `fth-pairs-notfit` | `[{ c, a, at }]` container + attention pairs never drawn together (DOESN'T FIT) |
+| `fth-review` | `{ decisions: { id: { d: "keep"/"retire", at } }, later: [id] }` prompt REVIEW |
 | `fth-push`, `fth-last-backup` | this device only; never taken from a backup |
 
 **Backups.** Settings > Backup > EXPORT writes `from-the-hide-backup-YYYY-MM-DD.json`
@@ -105,6 +109,15 @@ IMPORT shows counts, then asks MERGE or REPLACE. Old-app backups are migrated as
   attention, so it never runs out.
 - To add a deck: add the file, list it in `decks/index.json`, and add it to
   `ASSETS` in `sw.js` so it works offline.
+
+## Prompt review and decisions
+
+- PROMPT_REVIEW.md is the source. After editing it, run
+  `node scripts/build-review.mjs` (a test fails if review.json is out of date).
+- Settings > Decks > REVIEW shows one flagged prompt at a time with KEEP,
+  RETIRE and LATER. COPY DECISIONS copies, as JSON, every retired prompt,
+  every DOESN'T FIT pair and every review decision, with the prompt texts.
+  Paste that into a Claude Code session to apply it to the deck files.
 
 ## Releasing a change
 

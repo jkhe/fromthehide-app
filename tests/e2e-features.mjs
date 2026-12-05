@@ -189,6 +189,76 @@ const oldPush = {
   await ctx.close();
 }
 
+/* ---------- 4. prompt REVIEW and COPY DECISIONS ---------- */
+{
+  const review = JSON.parse(fs.readFileSync(new URL("../public/decks/review.json", import.meta.url), "utf8"));
+  const total = new Set(review.flags.map((f) => f.id)).size;
+  const textOf = (id) => [].concat(core.containers, core.attentions, core.lensContainers).find((p) => p.id === id).text;
+  const { ctx, page, errors } = await freshPage({});
+  const shown = () => page.locator("#review-body .review-text").innerText();
+
+  await step("review: Settings > Decks shows progress and opens the first flagged prompt", async () => {
+    await page.click("#settings-btn");
+    await page.waitForSelector("#settings.active");
+    assert.match(await page.locator("#settings-decks").innerText(), new RegExp("0 of " + total + " reviewed", "i"));
+    await page.locator("#review-open-btn").tap();
+    await page.waitForSelector("#review.active");
+    assert.equal(await shown(), textOf(review.flags[0].id));
+    const flagText = await page.locator("#review-body").innerText();
+    assert.match(flagText, new RegExp(review.flags[0].category, "i"));
+  });
+
+  let first, second, third;
+  await step("review: KEEP, RETIRE and LATER", async () => {
+    first = await shown();
+    await page.locator("#review-body button", { hasText: "KEEP" }).tap();
+    assert.match(await page.locator("#review-body").innerText(), new RegExp("1 of " + total + " reviewed"));
+    second = await shown();
+    assert.notEqual(second, first);
+    await page.locator("#review-body button", { hasText: "RETIRE" }).tap();
+    third = await shown();
+    await page.locator("#review-body button", { hasText: "LATER" }).tap();
+    assert.notEqual(await shown(), third);
+    assert.match(await page.locator("#review-body").innerText(), new RegExp("2 of " + total + " reviewed"));
+    const st = await page.evaluate(() => ({ review: JSON.parse(localStorage.getItem("fth-review")), retired: JSON.parse(localStorage.getItem("fth-prompts-retired")) }));
+    assert.equal(Object.keys(st.review.decisions).length, 2);
+    assert.equal(st.review.later.length, 1);
+    assert.equal(textOf(st.retired[0].id), second);
+  });
+
+  await step("review: closing it updates Settings; the retired prompt is listed", async () => {
+    await page.click("#review-close");
+    const text = await page.locator("#settings-decks").innerText();
+    assert.match(text, new RegExp("2 of " + total + " reviewed", "i"));
+    assert.ok(text.indexOf(second) !== -1);
+  });
+
+  await step("COPY DECISIONS: JSON with retired, doesn't fit and review", async () => {
+    /* capture what is copied (the test can't read the real clipboard) */
+    await page.evaluate(() => {
+      if (navigator.clipboard) navigator.clipboard.writeText = async (t) => { window.__copied = t; };
+    });
+    await page.locator("#copy-decisions-btn").tap();
+    await page.waitForFunction(() => /Copied|Couldn't copy/.test(document.querySelector("#settings-decks").innerText));
+    let json;
+    if (await page.locator("#settings-decks .decisions-text").count()) {
+      json = await page.locator("#settings-decks .decisions-text").inputValue();
+    } else {
+      json = await page.evaluate(() => window.__copied);
+    }
+    const d = JSON.parse(json);
+    assert.equal(d.kind, "prompt-decisions");
+    assert.equal(d.review.kept.length, 1);
+    assert.equal(d.review.kept[0].text, first);
+    assert.equal(d.retired[0].text, second);
+    assert.equal(d.review.later.length, 1);
+    assert.ok(Array.isArray(d.doesntFit));
+  });
+
+  await step("review: no page errors", async () => assert.deepEqual(errors, []));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(failed ? failed + " failed" : "all passed");
 process.exit(failed ? 1 : 0);

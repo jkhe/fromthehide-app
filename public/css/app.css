@@ -1719,3 +1719,63 @@ input, textarea {
   color: #999;
   margin-top: 4px;
 }
+
+.review-row {
+  margin-top: 8px;
+}
+
+.review-progress {
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #999;
+  margin: 6px 0 22px;
+}
+
+.review-kind {
+  margin-bottom: 8px;
+}
+
+.review-text {
+  font-size: 20px;
+  line-height: 1.5;
+  font-weight: 300;
+  color: #eee;
+  margin-bottom: 20px;
+}
+
+.review-flag {
+  padding: 12px 0;
+  border-top: 1px solid #1e1e1e;
+}
+
+.review-reason {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #ccc;
+  margin-top: 2px;
+}
+
+.review-related {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #888;
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 1px solid #333;
+}
+
+.review-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.decisions-text {
+  width: 100%;
+  margin-top: 10px;
+  font-family: Menlo, monospace;
+  font-size: 11px;
+  user-select: text;
+  -webkit-user-select: text;
+}

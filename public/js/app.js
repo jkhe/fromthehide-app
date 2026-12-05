@@ -9,10 +9,11 @@ import { initColour, goToShadeInColour, openPairingByNames } from "./colour.js";
 import { initLensTab } from "./lens.js";
 import { initLocations } from "./locations.js";
 import { initSettings } from "./settings.js";
+import { loadReview } from "./review.js";
 import { registerViews, switchView, ensureWakeLockForLook } from "./nav.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "28";
+export const APP_VERSION = "29";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {
@@ -91,6 +92,8 @@ async function start() {
   } catch (e) {
     decks = [];
   }
+
+  await loadReview();
 
   /* Only migrate once the decks are known: score ids come from them. */
   if (decks.length > 0) {

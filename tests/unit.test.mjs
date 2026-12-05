@@ -337,3 +337,62 @@ test("backup: retired and DOESN'T FIT lists merge without duplicates", () => {
   assert.equal(JSON.parse(out[KEYS.notFit]).length, 2);
   assert.equal(summarise(out).retired, 2);
 });
+
+/* ---------- prompt REVIEW ---------- */
+import { execFileSync } from "node:child_process";
+
+test("review.json matches PROMPT_REVIEW.md and only names real prompts", () => {
+  execFileSync(process.execPath, [new URL("../scripts/build-review.mjs", import.meta.url).pathname, "--check"]);
+  const review = JSON.parse(fs.readFileSync(new URL("../public/decks/review.json", import.meta.url), "utf8"));
+  const all = new Set([].concat(core.containers, core.attentions, core.lensContainers).map((p) => p.id));
+  review.flags.forEach((f) => {
+    assert.ok(all.has(f.id), f.id);
+    (f.related || []).forEach((r) => assert.ok(all.has(r), r));
+    assert.ok(f.category && f.reason);
+  });
+  // every id in the tables of sections 1-4 is flagged
+  const md = fs.readFileSync(new URL("../PROMPT_REVIEW.md", import.meta.url), "utf8");
+  const tables = md.slice(md.indexOf("## 1."), md.indexOf("## 5.")).split("\n").filter((l) => /^\|/.test(l));
+  const mentioned = new Set();
+  tables.forEach((l) => (l.match(/\b[cal]\d{2,3}\b/g) || []).forEach((m) => mentioned.add("core-" + m)));
+  const flagged = new Set(review.flags.map((f) => f.id));
+  [...mentioned].forEach((id) => assert.ok(flagged.has(id), id + " is in PROMPT_REVIEW.md but not flagged"));
+});
+
+test("review: queue order, KEEP, RETIRE, LATER, progress and COPY DECISIONS", async () => {
+  const mem = {};
+  globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  const review = await import("../public/js/review.js");
+  review.setFlagsForTest([
+    { id: "core-c046", category: "Feeling, not action", reason: "x" },
+    { id: "core-c058", category: "Arbitrary number", reason: "y" },
+    { id: "core-c046", category: "Arbitrary number", reason: "z" },
+    { id: "core-c057", category: "Stranger risk or privacy", reason: "w" }
+  ]);
+  assert.deepEqual(review.flaggedIds(), ["core-c046", "core-c058", "core-c057"]);
+  assert.equal(review.flagsFor("core-c046").length, 2);
+  assert.deepEqual(review.progress(), { reviewed: 0, total: 3 });
+  review.later("core-c046");
+  assert.deepEqual(review.queue(), ["core-c058", "core-c057", "core-c046"]);
+  review.keep("core-c058");
+  review.retireFromReview("core-c057");
+  assert.deepEqual(review.queue(), ["core-c046"]);
+  assert.deepEqual(review.progress(), { reviewed: 2, total: 3 });
+  assert.deepEqual(JSON.parse(mem["fth-prompts-retired"]).map((r) => r.id), ["core-c057"]);
+  const out = JSON.parse(review.decisionsJson(Date.UTC(2026, 11, 5)));
+  assert.equal(out.kind, "prompt-decisions");
+  assert.deepEqual(out.review.kept.map((k) => k.id), ["core-c058"]);
+  assert.deepEqual(out.review.retired.map((k) => k.id), ["core-c057"]);
+  assert.deepEqual(out.review.later, ["core-c046"]);
+  assert.deepEqual(out.retired.map((r) => r.id), ["core-c057"]);
+  delete globalThis.localStorage;
+});
+
+test("backup: review decisions merge, local decision wins", () => {
+  const local = { [SCHEMA_KEY]: "3", [KEYS.review]: JSON.stringify({ decisions: { "core-c001": { d: "keep", at: 1 } }, later: ["core-c002"] }) };
+  const imported = { [SCHEMA_KEY]: "3", [KEYS.review]: JSON.stringify({ decisions: { "core-c001": { d: "retire", at: 2 }, "core-c003": { d: "keep", at: 2 } }, later: ["core-c004"] }) };
+  const r = JSON.parse(mergeMaps(local, imported)[KEYS.review]);
+  assert.equal(r.decisions["core-c001"].d, "keep");
+  assert.equal(r.decisions["core-c003"].d, "keep");
+  assert.deepEqual(r.later, ["core-c002", "core-c004"]);
+});

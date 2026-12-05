@@ -5,7 +5,8 @@ import { getLenses, saveLenses, defaultPace, newLensId } from "./lenses.js";
 import { lensMeta } from "./lens.js";
 import { getDecks, enabledDeckIds, setDeckEnabled } from "./decks.js";
 import { textToIdMap, findPrompt } from "./engine.js";
-import { getRetired, getNotFit, restoreRetired, restoreNotFit } from "./curation.js";
+import { getRetired, getNotFit, restoreRetired, restoreNotFit, isRetired } from "./curation.js";
+import { queue, progress, flagsFor, keep, retireFromReview, later, decisionsJson } from "./review.js";
 import { exportToFile, prepareImport, applyMerge, applyReplace } from "./backup.js";
 import {
   DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
@@ -197,7 +198,98 @@ function renderDecks() {
   if (enabled.length === 0) {
     listEl.appendChild(el("div", "status-line", "No decks on: LOOK has nothing to draw from."));
   }
+  renderReviewRow(listEl);
   renderCuration(listEl);
+  renderCopyDecisions(listEl);
+}
+
+/* ---------- REVIEW ---------- */
+function renderReviewRow(listEl) {
+  const p = progress();
+  if (!p.total) return;
+  const row = el("div", "settings-row review-row");
+  const main = el("div", "settings-row-main");
+  main.appendChild(el("div", "settings-row-name", "Review"));
+  main.appendChild(el("div", "settings-row-meta", "flagged prompts · " + p.reviewed + " of " + p.total + " reviewed"));
+  row.appendChild(main);
+  const btn = el("button", "switch", p.reviewed >= p.total ? "DONE" : "REVIEW");
+  btn.id = "review-open-btn";
+  btn.addEventListener("click", () => {
+    renderReview();
+    openSheet(document.getElementById("review"));
+  });
+  row.appendChild(btn);
+  listEl.appendChild(row);
+}
+
+function renderReview(message) {
+  const body = document.getElementById("review-body");
+  body.innerHTML = "";
+  const decks = getDecks();
+  const textOf = (id) => { const pr = findPrompt(decks, id); return pr ? pr.text : id; };
+  const p = progress();
+  body.appendChild(el("div", "family-label", "REVIEW"));
+  body.appendChild(el("div", "review-progress", p.reviewed + " of " + p.total + " reviewed"));
+
+  const q = queue();
+  if (!q.length) {
+    body.appendChild(el("div", "review-text", "Every flagged prompt has been reviewed."));
+    body.appendChild(el("div", "settings-note", "COPY DECISIONS in Settings > Decks copies what you chose, to apply to the deck files later."));
+    return;
+  }
+  const id = q[0];
+  body.appendChild(el("div", "settings-row-meta review-kind", promptKind(id) + (isRetired(id) ? " · already retired" : "")));
+  body.appendChild(el("div", "review-text", textOf(id)));
+  flagsFor(id).forEach((f) => {
+    const box = el("div", "review-flag");
+    box.appendChild(el("div", "field-label", f.category));
+    box.appendChild(el("div", "review-reason", f.reason));
+    (f.related || []).forEach((rid) => box.appendChild(el("div", "review-related", textOf(rid))));
+    body.appendChild(box);
+  });
+
+  const buttons = el("div", "review-buttons");
+  const act = (label, fn, note) => {
+    const b = el("button", "log-add-btn", label);
+    b.addEventListener("click", () => { fn(id); renderReview(note); });
+    buttons.appendChild(b);
+  };
+  act("KEEP", keep, "Kept.");
+  act("RETIRE", retireFromReview, "Retired. Restore it in Settings > Decks.");
+  act("LATER", later, "Moved to the end.");
+  body.appendChild(buttons);
+  body.appendChild(el("div", "status-line", message || ""));
+}
+
+/* ---------- COPY DECISIONS ---------- */
+function renderCopyDecisions(listEl) {
+  const box = el("div", "curation-block");
+  const btn = el("button", "log-add-btn", "COPY DECISIONS");
+  btn.id = "copy-decisions-btn";
+  const status = el("div", "status-line", "");
+  const fallback = el("div", "");
+  btn.addEventListener("click", async () => {
+    const json = decisionsJson();
+    fallback.innerHTML = "";
+    try {
+      await navigator.clipboard.writeText(json);
+      status.textContent = "Copied. Paste it into a Claude Code session to apply it to the deck files.";
+    } catch (e) {
+      status.textContent = "Couldn't copy automatically. Select the text below and copy it.";
+      const ta = el("textarea", "field decisions-text");
+      ta.value = json;
+      ta.rows = 8;
+      ta.readOnly = true;
+      fallback.appendChild(ta);
+      ta.focus();
+      ta.select();
+    }
+  });
+  box.appendChild(el("div", "settings-note", "Your retired prompts, doesn't-fit pairs and review decisions, as JSON."));
+  box.appendChild(btn);
+  box.appendChild(status);
+  box.appendChild(fallback);
+  listEl.appendChild(box);
 }
 
 function promptKind(id) {
@@ -636,6 +728,11 @@ export function initSettings(version) {
   document.getElementById("lens-add-btn").addEventListener("click", () => openLensEditor(null));
   document.getElementById("settings-version").textContent = "from.the.hide · version " + version;
   on("curation-changed", syncDecks);
+  const reviewSheet = document.getElementById("review");
+  document.getElementById("review-close").addEventListener("click", () => {
+    closeSheet(reviewSheet);
+    renderDecks();
+  });
   wireBackup();
   on("lenses-changed", renderLensList);
 }

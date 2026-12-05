@@ -95,8 +95,8 @@ Sigma 45mm was removed (sold) in version 24.
   framework.
 - Hosted on Cloudflare Workers (free plan). Pushing to main deploys it.
 - The phone shows "update available, tap to reload" when a new version is ready.
-- Changes are made in Claude Code, working on the repo folder in Google Drive
-  (My Drive/webApp).
+- Changes are made in Claude Code, working on a clone of the repo at
+  ~/Code/fromthehide-app on the Mac (moved out of Google Drive in December 2026).
 
 ## Open questions and ideas
 

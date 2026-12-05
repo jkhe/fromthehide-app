@@ -165,12 +165,15 @@ This covers the migration (on fake real-shaped data from the old app), the
 engine, backup merge and replace, colour maths, push encryption (checked by an
 independent decryptor), VAPID, London time and the cron.
 
-The browser tests need Playwright (`npm i playwright && npx playwright install`)
-and use an iPhone-sized viewport:
+The working copy lives at `~/Code/fromthehide-app` (not in Google Drive: Drive
+sync and git don't mix). The browser tests need Playwright, installed once
+outside the repo in `~/Code/test-tools` (`npm i playwright` there, then
+`npx playwright install webkit chromium`). They use iPhone-sized viewports:
 
 ```bash
 python3 -m http.server 8731 --directory public &
 python3 -m http.server 8732 --directory legacy &
+export PW_FROM=~/Code/test-tools/
 node tests/e2e.mjs http://127.0.0.1:8731 webkit
 node tests/e2e.mjs http://127.0.0.1:8731 chromium
 node tests/e2e-sw.mjs

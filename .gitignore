@@ -1,2 +1,8 @@
 .claude/
 .DS_Store
+node_modules/
+.wrangler/
+.dev.vars
+*.pem
+vapid*.txt
+vapid*.json

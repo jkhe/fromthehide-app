@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<title>from.the.hide</title>
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="from.the.hide">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0e0e0e">
+
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<div id="app">
+
+  <header class="app-header">
+    <span>from.the.hide</span>
+    <button class="settings-btn" id="settings-btn" aria-label="Settings">settings</button>
+  </header>
+
+  <button class="update-line" id="update-line" hidden>update available, tap to reload</button>
+
+  <div class="views">
+
+    <!-- ============ LOOK ============ -->
+    <section id="view-look" class="view active">
+      <div class="lens-today-wrap">
+        <button class="lens-today-link" id="lens-today-link">TODAY'S LENSES</button>
+        <div class="session-counter" id="session-counter"></div>
+      </div>
+
+      <div class="walked-banner" id="walked-banner" style="display:none">
+        <button class="walked-dismiss" id="walked-dismiss-btn" aria-label="Dismiss">&times;</button>
+        <div class="walked-question">What did you walk past?</div>
+        <div class="walked-row">
+          <input type="text" id="walked-input" placeholder="in a few words" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <button class="walked-submit-btn" id="walked-submit-btn">log it</button>
+        </div>
+      </div>
+
+      <div class="look-body" id="look-body"></div>
+
+      <div class="look-next-wrap">
+        <button class="look-next" id="look-next-btn">random</button>
+        <button class="look-next" id="just-walk-btn">just walk today</button>
+      </div>
+    </section>
+
+    <!-- ============ COLOUR ============ -->
+    <section id="view-colour" class="view">
+      <div class="colour-framing">STUDY, NOT A SHOOTING LIST — BUILD THE EYE BEFORE YOU GO OUT.</div>
+
+      <nav class="colour-subnav">
+        <button class="subnav-btn active" data-subview="shades">SHADES</button>
+        <button class="subnav-btn" data-subview="pairings">PAIRINGS</button>
+        <button class="subnav-btn" data-subview="street">STREET</button>
+      </nav>
+
+      <div id="subview-shades" class="colour-subview active">
+        <div class="search-wrap">
+          <input type="text" id="swatch-search" placeholder="search colours" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        </div>
+        <div id="swatch-groups"></div>
+        <div class="swatch-bottom-spacer"></div>
+      </div>
+
+      <div id="subview-pairings" class="colour-subview">
+        <div class="pairing-generator">
+          <div class="pairing-actions">
+            <button class="new-pairing-btn" id="new-pairing-btn">NEW PAIRING</button>
+            <button class="new-pairing-btn" id="choose-pairing-btn">CHOOSE TWO</button>
+          </div>
+          <div id="pairing-result"></div>
+        </div>
+      </div>
+
+      <div id="subview-street" class="colour-subview">
+        <div class="log-list" id="street-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ LENS ============ -->
+    <section id="view-lens" class="view">
+      <div id="lens-list"></div>
+    </section>
+
+    <!-- ============ LOG ============ -->
+    <section id="view-log" class="view">
+      <div class="log-input-row">
+        <div class="log-shade-wrap">
+          <input type="text" id="log-shade-input" class="field" placeholder="shade" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <div class="log-suggestions" id="log-suggestions"></div>
+        </div>
+        <div class="log-shade-wrap">
+          <input type="text" id="log-shade2-input" class="field" placeholder="second shade (optional)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <div class="log-suggestions" id="log-suggestions2"></div>
+        </div>
+        <input type="text" id="log-note-input" class="field" placeholder="where / what" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <button class="log-add-btn" id="log-add-btn">ADD</button>
+      </div>
+      <div class="log-list" id="log-list"></div>
+    </section>
+
+    <!-- ============ LOCATIONS ============ -->
+    <section id="view-locations" class="view">
+      <nav class="colour-subnav">
+        <button class="loc-subnav-btn active" data-locsubview="all">ALL</button>
+        <button class="loc-subnav-btn" data-locsubview="hides">HIDES</button>
+      </nav>
+
+      <div id="locsubview-all" class="colour-subview active">
+        <div class="locations-toolbar">
+          <button class="locations-link-btn" id="add-location-link-btn">+ ADD LOCATION</button>
+          <div class="locations-add-form" id="add-location-form" style="display:none">
+            <input type="text" id="add-location-input" class="field" placeholder="name" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            <input type="text" id="add-location-section-input" class="field" placeholder="area, e.g. EAST LONDON (optional)" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+            <button class="locations-add-btn" id="add-location-submit-btn">ADD</button>
+          </div>
+          <div class="shortlist-row">
+            <button class="locations-link-btn" id="shortlist-toggle-btn">SHOW SHORTLIST</button>
+            <span class="shortlist-count" id="shortlist-count"></span>
+          </div>
+        </div>
+        <div id="locations-sections"></div>
+      </div>
+
+      <div id="locsubview-hides" class="colour-subview">
+        <div class="log-input-row">
+          <input type="text" id="hide-name-input" class="field" placeholder="where" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <input type="text" id="hide-note-input" class="field" placeholder="what you'd shoot from here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+          <select id="hide-location-select" class="field" aria-label="Location"></select>
+          <button class="log-add-btn" id="hide-add-btn">ADD</button>
+        </div>
+        <div class="log-list" id="hides-list"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="look">LOOK</button>
+    <button class="nav-btn" data-view="colour">COLOUR</button>
+    <button class="nav-btn" data-view="lens">LENS</button>
+    <button class="nav-btn" data-view="log">LOG</button>
+    <button class="nav-btn" data-view="locations">LOCATIONS</button>
+  </nav>
+
+</div>
+
+<div class="swatch-full" id="swatch-full">
+  <div class="swatch-full-name" id="swatch-full-name"></div>
+  <div class="swatch-full-hex" id="swatch-full-hex"></div>
+</div>
+
+<div class="lens-overlay" id="lens-overlay">
+  <div class="lens-overlay-card">
+    <div class="lens-overlay-title">TODAY'S LENSES</div>
+    <div class="lens-overlay-list" id="lens-overlay-list"></div>
+    <button class="lens-overlay-done" id="lens-overlay-done-btn">done</button>
+  </div>
+</div>
+
+<!-- Location detail -->
+<div class="sheet" id="location-detail-overlay">
+  <button class="sheet-close" id="location-detail-back-btn" aria-label="Close">&times;</button>
+  <div class="sheet-scroll">
+    <div class="location-detail-name" id="location-detail-name"></div>
+    <div class="loc-totals" id="loc-totals"></div>
+    <div class="sheet-section">
+      <button class="locations-link-btn" id="session-form-toggle">+ ADD SESSION</button>
+      <div class="session-form" id="session-form" hidden>
+        <label class="field-label">date<input type="date" id="session-date" class="field"></label>
+        <label class="field-label">minutes<input type="number" id="session-minutes" class="field" inputmode="numeric" min="0" step="5" placeholder="e.g. 90"></label>
+        <label class="field-label">notes<textarea id="session-notes" class="field" rows="5" placeholder="from the notebook"></textarea></label>
+        <div class="stepper-row">
+          <div class="stepper" data-stepper="instinctive">
+            <span class="stepper-label">instinctive</span>
+            <button class="stepper-btn" data-step="-1" aria-label="One fewer instinctive">&minus;</button>
+            <span class="stepper-val" id="session-instinctive">0</span>
+            <button class="stepper-btn" data-step="1" aria-label="One more instinctive">+</button>
+          </div>
+          <div class="stepper" data-stepper="considered">
+            <span class="stepper-label">considered</span>
+            <button class="stepper-btn" data-step="-1" aria-label="One fewer considered">&minus;</button>
+            <span class="stepper-val" id="session-considered">0</span>
+            <button class="stepper-btn" data-step="1" aria-label="One more considered">+</button>
+          </div>
+        </div>
+        <div class="form-buttons">
+          <button class="log-add-btn" id="session-save-btn">SAVE SESSION</button>
+          <button class="locations-link-btn" id="session-cancel-btn">cancel</button>
+        </div>
+      </div>
+    </div>
+    <div class="log-list" id="location-detail-list"></div>
+    <div class="sheet-section" id="location-hides"></div>
+  </div>
+</div>
+
+<!-- Pairing study view -->
+<div class="sheet" id="pairing-view">
+  <button class="sheet-close" id="pairing-view-close" aria-label="Close">&times;</button>
+  <div class="pv-title" id="pv-title"></div>
+  <nav class="colour-subnav pv-tabs">
+    <button class="subnav-btn active" data-pvmode="push">PUSH / PULL</button>
+    <button class="subnav-btn" data-pvmode="shimmer">SHIMMER</button>
+    <button class="subnav-btn" data-pvmode="surround">SURROUND</button>
+    <button class="subnav-btn" data-pvmode="proportion">PROPORTION</button>
+  </nav>
+  <div class="pv-stage" id="pv-stage"></div>
+  <div class="pv-controls" id="pv-controls"></div>
+  <div class="pv-text" id="pv-text"></div>
+  <div class="pv-footer">
+    <button class="pv-toggle" id="pv-swap">SWAP</button>
+    <button class="pv-toggle" id="pv-grey" aria-pressed="false">GREY</button>
+  </div>
+</div>
+
+<!-- Two-colour picker -->
+<div class="sheet" id="picker">
+  <button class="sheet-close" id="picker-close" aria-label="Close">&times;</button>
+  <div class="picker-prompt" id="picker-prompt"></div>
+  <div class="search-wrap">
+    <input type="text" id="picker-search" class="field" placeholder="search colours" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  </div>
+  <div class="sheet-scroll" id="picker-groups"></div>
+</div>
+
+<!-- Settings -->
+<div class="sheet" id="settings">
+  <button class="sheet-close" id="settings-close" aria-label="Close">&times;</button>
+  <div class="sheet-scroll">
+    <div class="settings-title">SETTINGS</div>
+
+    <section class="settings-section">
+      <div class="family-label">LENSES</div>
+      <div id="settings-lenses"></div>
+      <button class="locations-link-btn" id="lens-add-btn">+ ADD LENS</button>
+      <div class="lens-editor" id="lens-editor" hidden></div>
+    </section>
+
+    <section class="settings-section">
+      <div class="family-label">DECKS</div>
+      <div id="settings-decks"></div>
+    </section>
+
+    <section class="settings-section">
+      <div class="family-label">NOTIFICATIONS</div>
+      <div id="settings-notifications"></div>
+    </section>
+
+    <section class="settings-section">
+      <div class="family-label">BACKUP</div>
+      <div class="settings-note" id="last-backup"></div>
+      <div class="form-buttons">
+        <button class="log-add-btn" id="export-btn">EXPORT</button>
+        <button class="log-add-btn" id="import-btn">IMPORT</button>
+      </div>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+      <div id="import-panel"></div>
+    </section>
+
+    <div class="settings-version" id="settings-version"></div>
+  </div>
+</div>
+
+</body>
+</html>

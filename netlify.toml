@@ -1,0 +1,5 @@
+# The old address (cute-kheer-31fd7a.netlify.app) now serves only the final
+# version of the original app, with an export button and a link to
+# https://app.fromthehide.uk. The current app is deployed by Cloudflare.
+[build]
+  publish = "legacy"

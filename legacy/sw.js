@@ -1,4 +1,4 @@
-var CACHE_NAME = "from-the-hide-v21";
+var CACHE_NAME = "from-the-hide-v22-moved";
 
 var ASSETS = [
   "./",

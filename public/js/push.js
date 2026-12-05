@@ -1,5 +1,6 @@
 /* Web Push, client side. The server (Cloudflare Worker, worker/index.js)
-   keeps the subscription and settings and sends the weekly reminder.
+   keeps the subscription and settings and sends the weekly reminder and the
+   random ones through the day.
    Everything else in the app works offline; this part needs a connection. */
 
 import { KEYS, getJSON, setJSON } from "./store.js";
@@ -7,6 +8,18 @@ import { enabledDeckIds } from "./decks.js";
 
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const DEFAULT_WEEKLY = { enabled: true, day: 6, time: "08:30" };
+/* Same defaults as the server (worker/index.js DEFAULT_RANDOM). */
+export const DEFAULT_RANDOM = { enabled: true, min: 1, max: 3, start: "09:00", end: "19:00", kinds: ["pair", "colour"] };
+
+export function weeklySettings(state) {
+  return Object.assign({}, DEFAULT_WEEKLY, (state && state.weekly) || {});
+}
+
+export function randomSettings(state) {
+  const r = Object.assign({}, DEFAULT_RANDOM, (state && state.random) || {});
+  r.kinds = (r.kinds || DEFAULT_RANDOM.kinds).slice();
+  return r;
+}
 
 export function isStandalone() {
   return window.navigator.standalone === true ||
@@ -59,7 +72,7 @@ async function api(path, body) {
 }
 
 function serverSettings(state) {
-  return { weekly: state.weekly, decks: enabledDeckIds() };
+  return { weekly: weeklySettings(state), random: randomSettings(state), decks: enabledDeckIds() };
 }
 
 /* Must be called from a tap (iOS only shows the prompt after a user gesture). */
@@ -88,9 +101,11 @@ export async function enablePush() {
   return state;
 }
 
-export async function saveWeekly(weekly) {
+/* patch: { weekly?, random? } */
+export async function saveNotifSettings(patch) {
   const state = getPushState();
-  state.weekly = weekly;
+  if (patch.weekly) state.weekly = Object.assign(weeklySettings(state), patch.weekly);
+  if (patch.random) state.random = Object.assign(randomSettings(state), patch.random);
   savePushState(state);
   if (state.enabled && state.endpoint) {
     await api("settings", { endpoint: state.endpoint, settings: serverSettings(state) });
@@ -98,7 +113,7 @@ export async function saveWeekly(weekly) {
   return state;
 }
 
-/* Called when decks change, so the reminder draws from the same decks. */
+/* Called when decks change, so notifications draw from the same decks. */
 export function syncDecks() {
   const state = getPushState();
   if (!state.enabled || !state.endpoint) return;

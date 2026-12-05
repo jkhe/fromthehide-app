@@ -2,7 +2,7 @@
    Bump CACHE_NAME (and APP_VERSION in js/app.js) on every release: that is
    what makes the "update available, tap to reload" line appear. */
 
-var CACHE_NAME = "from-the-hide-v22";
+var CACHE_NAME = "from-the-hide-v23";
 
 var ASSETS = [
   "./",
@@ -112,7 +112,7 @@ self.addEventListener("push", function (event) {
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     tag: data.tag || "from-the-hide",
-    data: { url: data.url || "./", c: data.c || null, a: data.a || null }
+    data: { url: data.url || "./", c: data.c || null, a: data.a || null, pa: data.pa || null, pb: data.pb || null }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -127,6 +127,7 @@ self.addEventListener("notificationclick", function (event) {
         var client = clients[i];
         if (client.url.indexOf(self.registration.scope) === 0 && "focus" in client) {
           if (d.c && d.a) client.postMessage({ type: "open-pair", c: d.c, a: d.a });
+          else if (d.pa && d.pb) client.postMessage({ type: "open-colour", pa: d.pa, pb: d.pb });
           return client.focus();
         }
       }

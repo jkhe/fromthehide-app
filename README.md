@@ -109,17 +109,27 @@ Netlify only builds when `legacy/` changes (the `ignore` rule in
 ## Notifications (Web Push)
 
 - Settings > Notifications > ENABLE (iPhone: only works from the Home Screen app).
-- The phone's subscription and the weekly day/time (London time, default
-  Saturday 08:30) are stored in Cloudflare KV.
+- The phone's subscription and its notification settings are stored in Cloudflare KV.
 - A Cron Trigger runs every 5 minutes. The worker works out London local time
-  itself, so BST and GMT are both right. A reminder is due from the chosen time
-  for an hour, and sent once that day.
-- The reminder is "from.the.hide" plus one axis-matched CONTAINER + ATTENTION
-  pair from the decks that are switched on. Tapping it opens LOOK on that pair
-  (`/?c=<containerId>&a=<attentionId>`).
+  itself, so BST and GMT are both right.
+- **Through the day** (on by default): 1-3 a day at random times between
+  09:00 and 19:00 (changeable), at least an hour apart. The times are planned
+  the first time the cron sees a new London day; a time missed by over an hour
+  (phone off, push service down) is skipped. Each one is, at random, either
+  - a prompt pair: one axis-matched CONTAINER + ATTENTION from the decks that
+    are switched on; tapping it opens LOOK on that pair (`/?c=<containerId>&a=<attentionId>`), or
+  - a colour pairing: two random shades with their temperature and brightness
+    statements; tapping it opens the pairing view (`/?pa=<shade>&pb=<shade>`).
+  Either kind can be switched off.
+- **Weekly** (on by default, Saturday 08:30): a prompt pair. Due from the chosen
+  time for an hour, sent once that day.
+- SEND TEST sends one of the random kinds straight away.
+- iPhone notifications are text only: a colour pairing shows the shade names,
+  and the colours themselves appear when you tap it.
 - Expired subscriptions (404/410 from the push service) are deleted.
 - To add a notification type, add an entry to `NOTIFICATION_TYPES` in
-  `worker/index.js` with `isDue()` and `build()`.
+  `worker/index.js` with `isDue()`, `build()` and `markSent()` (and `prepare()`
+  for per-day state).
 
 ### Environment
 

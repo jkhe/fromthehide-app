@@ -1,12 +1,16 @@
 /* from.the.hide server: a Cloudflare Worker.
    - Static app files are served by Workers static assets (public/).
    - /api/* endpoints keep the push subscription and settings in KV.
-   - A Cron Trigger runs every 5 minutes and sends any notification that is due.
+   - A Cron Trigger runs every 5 minutes and sends any notification that is due:
+     the weekly reminder, and 1-3 random ones a day (a prompt pair or a
+     colour pairing) at random times inside a daytime window.
 
    Bindings (wrangler.jsonc): ASSETS (static assets), FTH_KV (KV namespace).
    Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY. Optional var: VAPID_SUBJECT. */
 
 import { buildPools, drawPair } from "../public/js/engine.js";
+import { ALL_SHADES } from "../public/js/data.js";
+import { temperatureStatement, brightnessStatement } from "../public/js/colour-math.js";
 import { sendPush } from "./webpush.js";
 
 const SUBS_KEY = "subs";
@@ -45,12 +49,34 @@ function validEndpoint(endpoint) {
   }
 }
 
-function cleanSettings(s) {
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const RANDOM_KINDS = ["pair", "colour"];
+export const DEFAULT_RANDOM = { enabled: true, min: 1, max: 3, start: "09:00", end: "19:00", kinds: ["pair", "colour"] };
+
+function toMinutes(t) {
+  const [h, m] = t.split(":").map((n) => parseInt(n, 10));
+  return h * 60 + m;
+}
+
+export function cleanSettings(s) {
   const weekly = (s && s.weekly) || {};
   const day = Number.isInteger(weekly.day) && weekly.day >= 0 && weekly.day <= 6 ? weekly.day : 6;
-  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(weekly.time || "") ? weekly.time : "08:30";
+  const time = TIME_RE.test(weekly.time || "") ? weekly.time : "08:30";
   const decks = Array.isArray(s && s.decks) ? s.decks.filter((d) => typeof d === "string").slice(0, 50) : ["core"];
-  return { weekly: { enabled: weekly.enabled !== false, day: day, time: time }, decks: decks };
+
+  const r = (s && s.random) || {};
+  let start = TIME_RE.test(r.start || "") ? r.start : DEFAULT_RANDOM.start;
+  let end = TIME_RE.test(r.end || "") ? r.end : DEFAULT_RANDOM.end;
+  if (toMinutes(end) - toMinutes(start) < 60) { start = DEFAULT_RANDOM.start; end = DEFAULT_RANDOM.end; }
+  const kinds = Array.isArray(r.kinds) ? r.kinds.filter((k) => RANDOM_KINDS.indexOf(k) !== -1) : DEFAULT_RANDOM.kinds.slice();
+  const min = Number.isInteger(r.min) ? Math.max(1, Math.min(r.min, 6)) : DEFAULT_RANDOM.min;
+  const max = Number.isInteger(r.max) ? Math.max(min, Math.min(r.max, 6)) : Math.max(min, DEFAULT_RANDOM.max);
+
+  return {
+    weekly: { enabled: weekly.enabled !== false, day: day, time: time },
+    random: { enabled: r.enabled === undefined ? DEFAULT_RANDOM.enabled : !!r.enabled, min: min, max: max, start: start, end: end, kinds: kinds.length ? kinds : DEFAULT_RANDOM.kinds.slice() },
+    decks: decks
+  };
 }
 
 async function loadSubs(env) {
@@ -99,39 +125,124 @@ async function loadDecks(env, ids) {
   return decks.filter(Boolean);
 }
 
-async function weeklyPair(env, deckIds) {
+async function drawPromptPair(env, deckIds) {
   const decks = await loadDecks(env, deckIds);
   const pools = buildPools(decks, decks.map((d) => d.id));
   /* No lens selection or scores server-side: every pace, plain axis matching. */
   return drawPair(pools, { activePaces: { reactive: true, slow: true }, selectedLensCount: 0, scores: {} });
 }
 
+/* ---------- notification content ---------- */
+
+async function promptPairPayload(env, record, tag) {
+  const pair = await drawPromptPair(env, record.settings.decks);
+  if (!pair) return null;
+  return {
+    title: "from.the.hide",
+    body: pair.container.text + "\n" + pair.attention.text,
+    url: "/?c=" + encodeURIComponent(pair.container.id) + "&a=" + encodeURIComponent(pair.attention.id),
+    kind: "pair",
+    c: pair.container.id,
+    a: pair.attention.id,
+    tag: tag
+  };
+}
+
+function colourPairingPayload(tag, rand) {
+  const r = rand || Math.random;
+  const i = Math.floor(r() * ALL_SHADES.length);
+  let j;
+  do { j = Math.floor(r() * ALL_SHADES.length); } while (j === i);
+  const a = ALL_SHADES[i], b = ALL_SHADES[j];
+  return {
+    title: "from.the.hide",
+    body: a.name + " + " + b.name + "\n" + temperatureStatement(a.hex, b.hex) + ". " + brightnessStatement(a.hex, b.hex) + ".",
+    url: "/?pa=" + encodeURIComponent(a.name) + "&pb=" + encodeURIComponent(b.name),
+    kind: "colour",
+    pa: a.name,
+    pb: b.name,
+    tag: tag
+  };
+}
+
+export async function randomPayload(env, record, tag, rand) {
+  const r = rand || Math.random;
+  const kinds = (record.settings.random && record.settings.random.kinds) || DEFAULT_RANDOM.kinds;
+  const kind = kinds[Math.floor(r() * kinds.length)] || "pair";
+  if (kind === "colour") return colourPairingPayload(tag, r);
+  return promptPairPayload(env, record, tag);
+}
+
+/* Random times for one day: n of them between start and end, at least an
+   hour apart where the window allows. Minutes since midnight, sorted. */
+export function planDay(random, rand) {
+  const r = rand || Math.random;
+  const start = toMinutes(random.start), end = toMinutes(random.end);
+  const span = end - start;
+  let n = random.min + Math.floor(r() * (random.max - random.min + 1));
+  const gap = 60;
+  n = Math.max(1, Math.min(n, Math.floor(span / gap) || 1));
+  /* split the window into n equal slots, one time in each, kept away from
+     the slot edges so neighbours are always at least `gap` apart */
+  const slot = span / n;
+  const times = [];
+  for (let k = 0; k < n; k++) {
+    const lo = start + k * slot;
+    const room = Math.max(0, slot - gap);
+    times.push(Math.round(lo + gap / 2 + r() * room));
+  }
+  return times.map((t) => Math.min(Math.max(t, start), end - 1));
+}
+
 /* ---------- notification types ----------
-   Each type decides when it is due and builds its payload. Add new types here. */
+   Each type can prepare per-day state, decides when it is due, builds its
+   payload, and records a send. Add new types here. */
 
 export const NOTIFICATION_TYPES = {
   weekly: {
-    isDue(settings, now, lastSentDateKey) {
-      const w = settings.weekly;
+    isDue(record, now) {
+      const w = record.settings.weekly;
       if (!w || !w.enabled) return false;
       if (now.weekday !== w.day) return false;
-      if (lastSentDateKey === now.dateKey) return false;
-      const [h, m] = w.time.split(":").map((n) => parseInt(n, 10));
-      const target = h * 60 + m;
+      if (record.lastSent.weekly === now.dateKey) return false;
+      const target = toMinutes(w.time);
       /* due from the chosen time, for an hour (covers a missed cron run) */
       return now.minutes >= target && now.minutes < target + 60;
     },
-    async build(env, record) {
-      const pair = await weeklyPair(env, record.settings.decks);
-      if (!pair) return null;
-      return {
-        title: "from.the.hide",
-        body: pair.container.text + "\n" + pair.attention.text,
-        url: "/?c=" + encodeURIComponent(pair.container.id) + "&a=" + encodeURIComponent(pair.attention.id),
-        c: pair.container.id,
-        a: pair.attention.id,
-        tag: "weekly"
-      };
+    build(env, record) {
+      return promptPairPayload(env, record, "weekly");
+    },
+    markSent(record, now) {
+      record.lastSent.weekly = now.dateKey;
+    }
+  },
+
+  random: {
+    /* make today's plan the first time the cron sees a new London day */
+    prepare(record, now, rand) {
+      const rs = record.settings.random;
+      if (!rs || !rs.enabled) return false;
+      const plan = record.randomPlan;
+      if (plan && plan.dateKey === now.dateKey) return false;
+      const times = planDay(rs, rand);
+      /* if notifications were switched on mid-day, drop times already gone */
+      record.randomPlan = { dateKey: now.dateKey, times: times.filter((t) => t >= now.minutes), sent: 0 };
+      return true;
+    },
+    isDue(record, now) {
+      const rs = record.settings.random;
+      const plan = record.randomPlan;
+      if (!rs || !rs.enabled || !plan || plan.dateKey !== now.dateKey) return false;
+      /* give up on any time missed by over an hour (e.g. the phone was off) */
+      while (plan.sent < plan.times.length && now.minutes >= plan.times[plan.sent] + 60) plan.sent += 1;
+      if (plan.sent >= plan.times.length) return false;
+      return now.minutes >= plan.times[plan.sent];
+    },
+    build(env, record) {
+      return randomPayload(env, record, "random");
+    },
+    markSent(record) {
+      record.randomPlan.sent += 1;
     }
   }
 };
@@ -140,6 +251,7 @@ export const NOTIFICATION_TYPES = {
 
 export async function runDue(env, date, deps) {
   const send = (deps && deps.sendPush) || sendPush;
+  const rand = deps && deps.rand;
   const now = londonNow(date);
   const subs = await loadSubs(env);
   let changed = false;
@@ -147,9 +259,14 @@ export async function runDue(env, date, deps) {
   for (const id of Object.keys(subs)) {
     const record = subs[id];
     record.lastSent = record.lastSent || {};
+    record.settings = cleanSettings(record.settings);
     for (const type of Object.keys(NOTIFICATION_TYPES)) {
       const t = NOTIFICATION_TYPES[type];
-      if (!t.isDue(record.settings, now, record.lastSent[type])) continue;
+      if (t.prepare && t.prepare(record, now, rand)) changed = true;
+      const before = JSON.stringify(record.randomPlan || null);
+      const due = t.isDue(record, now);
+      if (JSON.stringify(record.randomPlan || null) !== before) changed = true;
+      if (!due) continue;
       const payload = await t.build(env, record);
       if (!payload) continue;
       const res = await send(record.subscription, payload, vapidFrom(env));
@@ -160,7 +277,7 @@ export async function runDue(env, date, deps) {
         break;
       }
       if (res.ok) {
-        record.lastSent[type] = now.dateKey;
+        t.markSent(record, now);
         changed = true;
       }
     }
@@ -230,9 +347,8 @@ async function handleApi(request, env, path) {
     if (record.lastTest && Date.now() - record.lastTest < TEST_MIN_INTERVAL_MS) {
       return json({ error: "Wait a few seconds between tests." }, 429);
     }
-    const payload = await NOTIFICATION_TYPES.weekly.build(env, record);
+    const payload = await randomPayload(env, record, "test");
     if (!payload) return json({ error: "No decks to draw from." }, 400);
-    payload.tag = "test";
     const res = await sendPush(record.subscription, payload, vapidFrom(env));
     if (res.gone) {
       delete subs[id];

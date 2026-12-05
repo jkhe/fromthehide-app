@@ -153,6 +153,20 @@ await step("notification link opens LOOK on that pair", async () => {
   assert.equal(new URL(page.url()).search, "");
 });
 
+await step("colour notification link opens the pairing view", async () => {
+  await page.goto(BASE + "/?pa=" + encodeURIComponent("Robin's Egg") + "&pb=Navy");
+  await page.waitForSelector("#pairing-view.active");
+  assert.equal(await page.locator("#pv-title").innerText(), "Robin's Egg + Navy");
+  assert.equal(new URL(page.url()).search, "");
+  await page.goto(BASE + "/?pa=Nonsense&pb=Navy");
+  await page.waitForSelector("#look-container-text");
+  assert.equal(await page.locator("#pairing-view.active").count(), 0);
+  // back to a known pair for the next step
+  const c = core.containers[10], a = core.attentions.find((x) => x.axis === c.axis);
+  await page.goto(BASE + "/?c=" + c.id + "&a=" + a.id);
+  await page.waitForSelector("#look-container-text");
+});
+
 await step("swipe up draws a new pair", async () => {
   const before = await page.locator("#look-container-text").innerText();
   await page.evaluate(() => {

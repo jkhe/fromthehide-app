@@ -1602,7 +1602,12 @@ input, textarea {
   min-height: 16px;
 }
 
+.notif-kinds {
+  margin: 0 0 14px;
+}
+
 .notif-grid {
+  margin-top: 10px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;

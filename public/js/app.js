@@ -5,14 +5,14 @@ import { migrateLocalStorage } from "./migrate.js";
 import { loadDecks } from "./decks.js";
 import { initLog } from "./log.js";
 import { initLook, renderLookInitial, showPairByIds } from "./look.js";
-import { initColour, goToShadeInColour } from "./colour.js";
+import { initColour, goToShadeInColour, openPairingByNames } from "./colour.js";
 import { initLensTab } from "./lens.js";
 import { initLocations } from "./locations.js";
 import { initSettings } from "./settings.js";
 import { registerViews, switchView, ensureWakeLockForLook } from "./nav.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "22";
+export const APP_VERSION = "23";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {
@@ -23,12 +23,14 @@ function requestPersistence() {
   }
 }
 
-function pairFromUrl() {
+/* A notification opens the app on /?c=&a= (prompt pair) or /?pa=&pb= (colour pairing). */
+function linkFromUrl() {
   const params = new URLSearchParams(location.search);
   const c = params.get("c"), a = params.get("a");
-  if (!c || !a) return null;
+  const pa = params.get("pa"), pb = params.get("pb");
+  if (!(c && a) && !(pa && pb)) return null;
   history.replaceState(null, "", location.pathname);
-  return { c: c, a: a };
+  return c && a ? { c: c, a: a } : { pa: pa, pb: pb };
 }
 
 function wireServiceWorker() {
@@ -58,6 +60,9 @@ function wireServiceWorker() {
     if (msg.type === "open-pair" && msg.c && msg.a) {
       switchView("look");
       showPairByIds(msg.c, msg.a);
+    }
+    if (msg.type === "open-colour" && msg.pa && msg.pb) {
+      openPairingByNames(msg.pa, msg.pb, switchView);
     }
   });
 
@@ -104,8 +109,9 @@ async function start() {
   initLocations();
   initSettings(APP_VERSION);
 
-  const pair = pairFromUrl();
-  if (!(pair && showPairByIds(pair.c, pair.a))) {
+  const link = linkFromUrl();
+  const shownPair = !!(link && link.c && showPairByIds(link.c, link.a));
+  if (!shownPair) {
     if (decks.length === 0) {
       document.getElementById("look-body").innerHTML =
         '<div class="look-justwalk-text">The prompts didn\'t load. Open the app once with a connection.</div>';
@@ -113,6 +119,7 @@ async function start() {
       renderLookInitial();
     }
   }
+  if (link && link.pa) openPairingByNames(link.pa, link.pb, switchView);
   ensureWakeLockForLook();
 }
 

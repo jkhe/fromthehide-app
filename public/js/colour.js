@@ -396,6 +396,16 @@ export function goToShadeInColour(name, hex, switchView) {
   openFullSwatch(name, hex);
 }
 
+/* From a colour-pairing notification: shade names, as sent by the server. */
+export function openPairingByNames(nameA, nameB, switchView) {
+  const a = SHADE_BY_NAME[nameA], b = SHADE_BY_NAME[nameB];
+  if (!a || !b) return false;
+  switchView("colour");
+  selectColourSubview("pairings");
+  openPairingView(a, b);
+  return true;
+}
+
 export function initColour() {
   swatchFull.el = document.getElementById("swatch-full");
   swatchFull.name = document.getElementById("swatch-full-name");

@@ -7,8 +7,8 @@ import { getDecks, enabledDeckIds, setDeckEnabled } from "./decks.js";
 import { textToIdMap } from "./engine.js";
 import { exportToFile, prepareImport, applyMerge, applyReplace } from "./backup.js";
 import {
-  DAYS, DEFAULT_WEEKLY, isStandalone, isIOS, isSupported, permission,
-  getPushState, enablePush, saveWeekly, sendTest, disablePush, syncDecks
+  DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
+  getPushState, enablePush, saveNotifSettings, sendTest, disablePush, syncDecks
 } from "./push.js";
 import { openSheet, closeSheet } from "./nav.js";
 
@@ -215,7 +215,7 @@ function renderNotifications(message) {
   const status = el("div", "status-line", message || "");
 
   if (!state.enabled || permission() !== "granted") {
-    box.appendChild(el("div", "settings-note", "A weekly reminder with a prompt pair. Tap it to open LOOK on that pair. Needs a connection."));
+    box.appendChild(el("div", "settings-note", "1-3 a day at random, 09:00-19:00: a prompt pair or a colour pairing. Plus a weekly prompt pair. Tap one to open it. Needs a connection."));
     if (permission() === "denied") {
       box.appendChild(el("div", "settings-note", "Notifications are blocked. Allow them in iOS Settings > Notifications > from.the.hide, then come back here."));
     }
@@ -237,41 +237,111 @@ function renderNotifications(message) {
     return;
   }
 
-  const weekly = Object.assign({}, DEFAULT_WEEKLY, state.weekly || {});
-  box.appendChild(el("div", "settings-note", "Weekly reminder, London time."));
-  const grid = el("div", "notif-grid");
+  const random = randomSettings(state);
+  const weekly = weeklySettings(state);
 
-  const dayLabel = el("label", "field-label", "day");
-  const daySel = el("select", "field");
-  DAYS.forEach((d, i) => {
-    const o = el("option", "", d);
-    o.value = String(i);
-    daySel.appendChild(o);
-  });
-  daySel.value = String(weekly.day);
-  dayLabel.appendChild(daySel);
-  grid.appendChild(dayLabel);
-
-  const timeLabel = el("label", "field-label", "time");
-  const timeInput = el("input", "field");
-  timeInput.type = "time";
-  timeInput.step = "300";
-  timeInput.value = weekly.time;
-  timeLabel.appendChild(timeInput);
-  grid.appendChild(timeLabel);
-  box.appendChild(grid);
-
-  async function persist() {
+  async function persist(patch, done) {
     status.textContent = "Saving…";
     try {
-      await saveWeekly({ enabled: true, day: parseInt(daySel.value, 10), time: timeInput.value || DEFAULT_WEEKLY.time });
-      status.textContent = "Saved: " + DAYS[parseInt(daySel.value, 10)] + " at " + (timeInput.value || DEFAULT_WEEKLY.time) + ".";
+      await saveNotifSettings(patch);
+      renderNotifications(done);
     } catch (e) {
       status.textContent = "Couldn't save (" + (e.message || "no connection") + "). Try again when online.";
     }
   }
-  daySel.addEventListener("change", persist);
-  timeInput.addEventListener("change", persist);
+
+  function switchRow(name, meta, on, label, onToggle) {
+    const row = el("div", "settings-row");
+    const main = el("div", "settings-row-main");
+    main.appendChild(el("div", "settings-row-name", name));
+    main.appendChild(el("div", "settings-row-meta", meta));
+    row.appendChild(main);
+    const sw = el("button", "switch", on ? "ON" : "OFF");
+    sw.setAttribute("aria-pressed", on ? "true" : "false");
+    sw.setAttribute("aria-label", label);
+    sw.addEventListener("click", onToggle);
+    row.appendChild(sw);
+    return row;
+  }
+
+  function timeField(labelText, value) {
+    const label = el("label", "field-label", labelText);
+    const input = el("input", "field");
+    input.type = "time";
+    input.step = "300";
+    input.value = value;
+    label.appendChild(input);
+    return { label, input };
+  }
+
+  /* random, through the day */
+  box.appendChild(switchRow("Through the day", random.min + "-" + random.max + " a day at random times", random.enabled, "Random notifications",
+    () => persist({ random: { enabled: !random.enabled } }, random.enabled ? "Random notifications off." : "Random notifications on.")));
+
+  if (random.enabled) {
+    const grid = el("div", "notif-grid");
+    const from = timeField("from", random.start);
+    const until = timeField("until", random.end);
+    grid.appendChild(from.label);
+    grid.appendChild(until.label);
+    box.appendChild(grid);
+    const saveWindow = () => {
+      const a = from.input.value, b = until.input.value;
+      const mins = (t) => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
+      if (!a || !b || mins(b) - mins(a) < 60) {
+        status.textContent = "Leave at least an hour between from and until.";
+        return;
+      }
+      persist({ random: { start: a, end: b } }, "Saved: between " + a + " and " + b + ", London time.");
+    };
+    from.input.addEventListener("change", saveWindow);
+    until.input.addEventListener("change", saveWindow);
+
+    const kinds = el("div", "segmented notif-kinds");
+    [["pair", "prompt pair"], ["colour", "colour pairing"]].forEach(([kind, text]) => {
+      const on = random.kinds.indexOf(kind) !== -1;
+      const b = el("button", "", text);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.addEventListener("click", () => {
+        const next = on ? random.kinds.filter((k) => k !== kind) : random.kinds.concat([kind]);
+        if (!next.length) {
+          status.textContent = "Keep at least one.";
+          return;
+        }
+        persist({ random: { kinds: next } }, "Saved.");
+      });
+      kinds.appendChild(b);
+    });
+    box.appendChild(kinds);
+  }
+
+  /* weekly */
+  box.appendChild(switchRow("Weekly", "a prompt pair, London time", weekly.enabled, "Weekly reminder",
+    () => persist({ weekly: { enabled: !weekly.enabled } }, weekly.enabled ? "Weekly reminder off." : "Weekly reminder on.")));
+
+  if (weekly.enabled) {
+    const grid = el("div", "notif-grid");
+    const dayLabel = el("label", "field-label", "day");
+    const daySel = el("select", "field");
+    DAYS.forEach((d, i) => {
+      const o = el("option", "", d);
+      o.value = String(i);
+      daySel.appendChild(o);
+    });
+    daySel.value = String(weekly.day);
+    dayLabel.appendChild(daySel);
+    grid.appendChild(dayLabel);
+    const time = timeField("time", weekly.time);
+    grid.appendChild(time.label);
+    box.appendChild(grid);
+    const saveWeekly = () => {
+      const day = parseInt(daySel.value, 10);
+      const t = time.input.value || weekly.time;
+      persist({ weekly: { day: day, time: t } }, "Saved: " + DAYS[day] + " at " + t + ".");
+    };
+    daySel.addEventListener("change", saveWeekly);
+    time.input.addEventListener("change", saveWeekly);
+  }
 
   const buttons = el("div", "form-buttons");
   const test = el("button", "log-add-btn", "SEND TEST");

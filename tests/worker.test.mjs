@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 import { encryptPayload, vapidJwt, b64urlEncode, b64urlDecode } from "../worker/webpush.js";
-import worker, { londonNow, runDue, NOTIFICATION_TYPES } from "../worker/index.js";
+import worker, { londonNow, runDue, NOTIFICATION_TYPES, cleanSettings, planDay, randomPayload } from "../worker/index.js";
+import { SHADE_BY_NAME } from "../public/js/data.js";
 
 const subtle = crypto.subtle;
 const dec = new TextDecoder();
@@ -76,8 +77,8 @@ test("London time handles GMT and BST", () => {
 });
 
 test("weekly is due once, from the chosen London time, for an hour", () => {
-  const s = { weekly: { enabled: true, day: 6, time: "08:30" } };
-  const due = (iso, last) => NOTIFICATION_TYPES.weekly.isDue(s, londonNow(new Date(iso)), last);
+  const settings = { weekly: { enabled: true, day: 6, time: "08:30" } };
+  const due = (iso, last) => NOTIFICATION_TYPES.weekly.isDue({ settings, lastSent: { weekly: last } }, londonNow(new Date(iso)));
   assert.equal(due("2026-07-04T07:25:00Z"), false); // 08:25 BST
   assert.equal(due("2026-07-04T07:30:00Z"), true);  // 08:30 BST
   assert.equal(due("2026-07-04T08:30:00Z"), false); // 09:30 BST, window closed
@@ -142,4 +143,106 @@ test("cron: sends an axis-matched pair once, records it, deletes gone subscripti
   r = await post("/api/unsubscribe", { endpoint: ep1 });
   assert.equal(r.status, 200);
   assert.equal(Object.keys(JSON.parse(env._kv.get("subs"))).length, 0);
+});
+
+/* seeded random so the tests are repeatable */
+function seeded(seed) {
+  let a = seed >>> 0; // mulberry32
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+test("settings: old records get random notifications with the agreed defaults", () => {
+  const s = cleanSettings({ weekly: { day: 6, time: "08:30" }, decks: ["core"] });
+  assert.deepEqual(s.random, { enabled: true, min: 1, max: 3, start: "09:00", end: "19:00", kinds: ["pair", "colour"] });
+  assert.equal(s.weekly.enabled, true);
+  const bad = cleanSettings({ random: { enabled: false, start: "18:00", end: "18:30", kinds: ["nope"], min: 9, max: 0 } });
+  assert.equal(bad.random.enabled, false);
+  assert.equal(bad.random.start, "09:00"); // window under an hour falls back
+  assert.deepEqual(bad.random.kinds, ["pair", "colour"]);
+  assert.ok(bad.random.min >= 1 && bad.random.max >= bad.random.min && bad.random.max <= 6);
+  assert.deepEqual(cleanSettings({ random: { kinds: ["colour"] } }).random.kinds, ["colour"]);
+});
+
+test("planDay: 1-3 times inside the window, at least an hour apart", () => {
+  const rs = cleanSettings({}).random;
+  const counts = new Set();
+  for (let seed = 1; seed < 400; seed++) {
+    const t = planDay(rs, seeded(seed));
+    counts.add(t.length);
+    assert.ok(t.length >= 1 && t.length <= 3);
+    t.forEach((m, i) => {
+      assert.ok(m >= 9 * 60 && m < 19 * 60, "inside 09:00-19:00");
+      if (i) assert.ok(m - t[i - 1] >= 60, "an hour apart");
+    });
+  }
+  assert.deepEqual([...counts].sort(), [1, 2, 3]);
+});
+
+test("random: planned once a day, sent at each time, missed ones skipped", () => {
+  const T = NOTIFICATION_TYPES.random;
+  const record = { settings: cleanSettings({}), lastSent: {} };
+  const at = (hhmm) => ({ weekday: 3, dateKey: "2026-12-09", minutes: parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3), 10) });
+  assert.equal(T.prepare(record, at("00:05"), () => 0.99), true); // 3 times
+  assert.equal(T.prepare(record, at("00:10"), () => 0.1), false); // same day: kept
+  const times = record.randomPlan.times;
+  assert.equal(times.length, 3);
+  const hm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  assert.equal(T.isDue(record, at(hm(times[0] - 5))), false);
+  assert.equal(T.isDue(record, at(hm(times[0]))), true);
+  T.markSent(record);
+  assert.equal(T.isDue(record, at(hm(times[0] + 5))), false);
+  // phone off: second time missed by over an hour, third still due
+  assert.equal(T.isDue(record, at(hm(times[2]))), true);
+  assert.equal(record.randomPlan.sent, 2);
+  T.markSent(record);
+  assert.equal(T.isDue(record, at("18:59")), false);
+  // switched on mid-afternoon: earlier times dropped
+  const late = { settings: cleanSettings({}), lastSent: {} };
+  T.prepare(late, at("15:00"), () => 0.99);
+  assert.ok(late.randomPlan.times.every((m) => m >= 15 * 60));
+  // turned off: nothing planned
+  const off = { settings: cleanSettings({ random: { enabled: false } }), lastSent: {} };
+  assert.equal(T.prepare(off, at("00:05")), false);
+  assert.equal(T.isDue(off, at("12:00")), false);
+});
+
+test("random payload: a colour pairing names two real shades with their statements", async () => {
+  const env = memEnv();
+  const record = { settings: cleanSettings({ random: { kinds: ["colour"] } }) };
+  for (let seed = 1; seed < 30; seed++) {
+    const p = await randomPayload(env, record, "random", seeded(seed));
+    assert.equal(p.kind, "colour");
+    assert.ok(SHADE_BY_NAME[p.pa] && SHADE_BY_NAME[p.pb] && p.pa !== p.pb);
+    assert.equal(p.url, "/?pa=" + encodeURIComponent(p.pa) + "&pb=" + encodeURIComponent(p.pb));
+    assert.ok(p.body.startsWith(p.pa + " + " + p.pb + "\n"));
+  }
+  const pair = await randomPayload(env, { settings: cleanSettings({ random: { kinds: ["pair"] }, decks: ["core"] }) }, "random");
+  assert.equal(pair.kind, "pair");
+  assert.ok(pair.c && pair.a);
+});
+
+test("cron: random notifications go out through the day, one per planned time", async () => {
+  const env = memEnv();
+  const ua = await makeBrowserSub();
+  await worker.fetch(new Request("https://app.fromthehide.uk/api/subscribe", { method: "POST", body: JSON.stringify({
+    subscription: { endpoint: "https://web.push.apple.com/r", keys: { p256dh: ua.p256dh, auth: ua.auth } },
+    settings: { weekly: { enabled: false, day: 6, time: "08:30" }, decks: ["core"] }
+  }) }), env);
+  const sent = [];
+  const fakeSend = async (sub, payload) => { sent.push(payload); return { status: 201, ok: true, gone: false }; };
+  // every 5 minutes through Wednesday 9 Dec 2026 (GMT)
+  const start = Date.parse("2026-12-09T00:00:00Z");
+  for (let t = start; t < start + 24 * 3600 * 1000; t += 5 * 60 * 1000) {
+    await runDue(env, new Date(t), { sendPush: fakeSend, rand: seeded(7) });
+  }
+  const plan = Object.values(JSON.parse(env._kv.get("subs")))[0].randomPlan;
+  assert.equal(sent.length, plan.times.length);
+  assert.ok(sent.length >= 1 && sent.length <= 3);
+  sent.forEach((p) => assert.ok(p.kind === "pair" || p.kind === "colour"));
 });

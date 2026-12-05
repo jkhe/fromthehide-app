@@ -54,7 +54,7 @@ const after = await p2.evaluate(() => ({
   count: localStorage.getItem("fth-session-count"),
   sessions: JSON.parse(localStorage.getItem("fth-location-sessions"))
 }));
-assert.equal(after.v, "1");
+assert.equal(after.v, "2");
 assert.equal(after.scores["core-c001"], 3);
 assert.deepEqual(after.today, ["ricoh-28", "skopar-50", "telyt-180"]);
 assert.equal(after.sessions.battersea.length, 2);

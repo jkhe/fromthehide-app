@@ -4,13 +4,16 @@
    localStorage at startup, on an imported backup file, and in the Node tests.
 
    Version 0 = the original single-file app (no fth-schema-version key).
-   Version 1 = this rebuild. */
+   Version 1 = this rebuild.
+   Version 2 = Sigma 45mm (sold) removed from the lens list. */
 
 import { SHADE_BY_NAME, SEED_LENSES, LENS_RENAME_MAP, SEED_HIDES } from "./data.js";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 export const SCHEMA_KEY = "fth-schema-version";
 export const SNAPSHOT_KEY = "fth-pre-v1-snapshot";
+export const SNAPSHOT_V2_KEY = "fth-pre-v2-snapshot";
+export const REMOVED_LENS_IDS = ["sigma-45"];
 
 export const KEYS = {
   scores: "fth-prompt-scores",
@@ -189,6 +192,29 @@ function migrate0to1(map, textToId, opts) {
   return out;
 }
 
+/* v1 -> v2: drop the sold Sigma 45mm from the lens list and today's
+   selection. The two keys are copied to fth-pre-v2-snapshot first. */
+function migrate1to2(map, opts) {
+  const out = Object.assign({}, map);
+  if (opts.snapshot && out[SNAPSHOT_V2_KEY] === undefined) {
+    const snap = {};
+    [KEYS.lenses, KEYS.lensesToday].forEach((k) => { if (map[k] !== undefined) snap[k] = map[k]; });
+    if (Object.keys(snap).length) out[SNAPSHOT_V2_KEY] = JSON.stringify({ takenAt: opts.now, data: snap });
+  }
+  const lenses = parse(map[KEYS.lenses], null);
+  if (Array.isArray(lenses)) {
+    const kept = lenses.filter((l) => !(l && REMOVED_LENS_IDS.indexOf(l.id) !== -1));
+    if (kept.length !== lenses.length) out[KEYS.lenses] = JSON.stringify(kept);
+  }
+  const today = parse(map[KEYS.lensesToday], null);
+  if (Array.isArray(today)) {
+    const keptToday = today.filter((id) => REMOVED_LENS_IDS.indexOf(id) === -1);
+    if (keptToday.length !== today.length) out[KEYS.lensesToday] = JSON.stringify(keptToday);
+  }
+  out[SCHEMA_KEY] = "2";
+  return out;
+}
+
 /* Run every pending migration. Returns a new map; never mutates the input. */
 export function migrateMap(map, textToId, opts) {
   const o = Object.assign({ now: Date.now(), snapshot: true }, opts || {});
@@ -197,6 +223,10 @@ export function migrateMap(map, textToId, opts) {
   if (v < 1) {
     current = migrate0to1(current, textToId, o);
     v = 1;
+  }
+  if (v < 2) {
+    current = migrate1to2(current, o);
+    v = 2;
   }
   return current;
 }

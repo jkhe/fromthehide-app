@@ -47,9 +47,10 @@ PROMPT_REVIEW.md         flagged prompts (prompts themselves unchanged)
 ## Stored data
 
 Everything lives in `localStorage` under `fth-` keys, versioned by
-`fth-schema-version` (currently `1`). On load, `migrate.js` upgrades older
+`fth-schema-version` (currently `2`). On load, `migrate.js` upgrades older
 data in place. Before the first migration it saves an untouched copy of every
-`fth-` key in `fth-pre-v1-snapshot`. Import does the same in
+`fth-` key in `fth-pre-v1-snapshot`; version 2 (Sigma 45mm removed) copies the
+two lens keys to `fth-pre-v2-snapshot` first. Import does the same in
 `fth-pre-import-snapshot`.
 
 | Key | Contents |

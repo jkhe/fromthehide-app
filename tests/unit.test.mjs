@@ -44,7 +44,7 @@ test("migration v0 -> v1 keeps every piece of data", () => {
   const before = v0Fixture();
   const after = migrateMap(before, textToId, { now: NOW });
 
-  assert.equal(after[SCHEMA_KEY], "1");
+  assert.equal(after[SCHEMA_KEY], "2");
 
   // snapshot of the untouched originals
   const snap = P(after, SNAPSHOT_KEY);
@@ -72,9 +72,9 @@ test("migration v0 -> v1 keeps every piece of data", () => {
   assert.equal(after[KEYS.lastOpened], "2026-12-04");
   assert.equal(after[KEYS.lastReturn], before[KEYS.lastReturn]);
 
-  // lenses: six seeded, today's selection carried through the rename
+  // lenses: five seeded (no Sigma 45mm), today's selection carried through the rename
   const lenses = P(after, KEYS.lenses);
-  assert.equal(lenses.length, 6);
+  assert.equal(lenses.length, 5);
   assert.deepEqual(P(after, KEYS.lensesToday), ["ricoh-28", "skopar-50", "telyt-180"]);
   assert.deepEqual(lenses.filter((l) => l.pace === "slow").map((l) => l.name), ["Voigtländer Skopar 50mm", "Elmarit-R 135mm", "APO-Telyt-R 180mm"]);
 
@@ -120,7 +120,7 @@ test("migration on a real Storage object writes version last and touches nothing
   const res = migrateLocalStorage(s, textToId);
   assert.equal(res.migrated, true);
   assert.equal(s.getItem("unrelated-key"), "keep me");
-  assert.equal(s.getItem(SCHEMA_KEY), "1");
+  assert.equal(s.getItem(SCHEMA_KEY), "2");
   assert.equal(migrateLocalStorage(s, textToId).migrated, false);
 });
 
@@ -128,7 +128,7 @@ test("empty storage (fresh install) gets seeds and version", () => {
   const after = migrateMap({}, textToId, { now: NOW });
   assert.equal(after[SNAPSHOT_KEY], undefined);
   assert.equal(P(after, KEYS.hides).length, SEED_HIDES.length);
-  assert.equal(P(after, KEYS.lenses).length, 6);
+  assert.equal(P(after, KEYS.lenses).length, 5);
   assert.equal(after[KEYS.lensesToday], undefined); // nothing stored = all lenses out, as before
 });
 
@@ -214,4 +214,33 @@ test("colour: CIELAB round trip, grey keeps L*, shimmer threshold", () => {
   assert.ok(Math.abs(lightnessL(shiftLightness("#808080", 10)) - lightnessL("#808080") - 10) < 0.6);
   assert.equal(SHIMMER_L_THRESHOLD, 8);
   assert.match(advanceStatement({ name: "Scarlet", hex: "#FF2400" }, { name: "Navy", hex: "#001F5B" }), /^Scarlet tends to come forward/);
+});
+
+test("v1 -> v2 removes the sold Sigma 45mm and keeps a snapshot", () => {
+  const lensesV1 = [
+    { id: "ricoh-28", name: "Ricoh 28mm", focal: 28, focus: "AF", pace: "reactive", desc: "x" },
+    { id: "sigma-45", name: "Sigma 45mm", focal: 45, focus: "AF", pace: "reactive", desc: "y" },
+    { id: "mine-1", name: "My own lens", focal: 35, focus: "MF", pace: "slow", desc: "" }
+  ];
+  const v1 = {
+    [SCHEMA_KEY]: "1",
+    [KEYS.lenses]: JSON.stringify(lensesV1),
+    [KEYS.lensesToday]: JSON.stringify(["sigma-45", "mine-1"]),
+    [KEYS.log]: JSON.stringify([{ shade: "Rust", note: "n", timestamp: 1, returned: false }])
+  };
+  const after = migrateMap(v1, textToId, { now: NOW });
+  assert.equal(after[SCHEMA_KEY], "2");
+  assert.deepEqual(P(after, KEYS.lenses).map((l) => l.id), ["ricoh-28", "mine-1"]);
+  assert.deepEqual(P(after, KEYS.lensesToday), ["mine-1"]);
+  assert.equal(after[KEYS.log], v1[KEYS.log]); // nothing else touched
+  const snap = JSON.parse(after["fth-pre-v2-snapshot"]);
+  assert.equal(snap.data[KEYS.lenses], v1[KEYS.lenses]);
+  assert.equal(snap.data[KEYS.lensesToday], v1[KEYS.lensesToday]);
+  // already v2: nothing runs again
+  assert.deepEqual(migrateMap(after, textToId, { now: NOW + 1 }), after);
+  // user deleted it already: lens list left exactly as it was
+  const without = Object.assign({}, v1, { [KEYS.lenses]: JSON.stringify([lensesV1[0]]), [KEYS.lensesToday]: JSON.stringify(["ricoh-28"]) });
+  const after2 = migrateMap(without, textToId, { now: NOW });
+  assert.equal(after2[KEYS.lenses], without[KEYS.lenses]);
+  assert.equal(after2[KEYS.lensesToday], without[KEYS.lensesToday]);
 });

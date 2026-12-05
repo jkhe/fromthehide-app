@@ -5,14 +5,18 @@
 
    Version 0 = the original single-file app (no fth-schema-version key).
    Version 1 = this rebuild.
-   Version 2 = Sigma 45mm (sold) removed from the lens list. */
+   Version 2 = Sigma 45mm (sold) removed from the lens list.
+   Version 3 = random notifications: one window for every day becomes day
+               switches plus WEEKDAYS and WEEKENDS windows. */
 
 import { SHADE_BY_NAME, SEED_LENSES, LENS_RENAME_MAP, SEED_HIDES } from "./data.js";
+import { DEFAULT_RANDOM, copyRandom } from "./notify-settings.js";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const SCHEMA_KEY = "fth-schema-version";
 export const SNAPSHOT_KEY = "fth-pre-v1-snapshot";
 export const SNAPSHOT_V2_KEY = "fth-pre-v2-snapshot";
+export const SNAPSHOT_V3_KEY = "fth-pre-v3-snapshot";
 export const REMOVED_LENS_IDS = ["sigma-45"];
 
 export const KEYS = {
@@ -215,6 +219,30 @@ function migrate1to2(map, opts) {
   return out;
 }
 
+/* v2 -> v3: notification settings on this phone. Keeps on/off, min, max and
+   kinds; the single window is replaced by the new default WEEKDAYS and WEEKENDS
+   windows, with every day on. fth-push is copied to fth-pre-v3-snapshot first. */
+function migrate2to3(map, opts) {
+  const out = Object.assign({}, map);
+  const push = parse(map[KEYS.push], null);
+  if (isPlainObject(push) && isPlainObject(push.random)) {
+    if (opts.snapshot && out[SNAPSHOT_V3_KEY] === undefined) {
+      out[SNAPSHOT_V3_KEY] = JSON.stringify({ takenAt: opts.now, data: { [KEYS.push]: map[KEYS.push] } });
+    }
+    const old = push.random;
+    const r = copyRandom(DEFAULT_RANDOM);
+    if (typeof old.enabled === "boolean") r.enabled = old.enabled;
+    if (Number.isInteger(old.min)) r.min = old.min;
+    if (Number.isInteger(old.max)) r.max = old.max;
+    if (Array.isArray(old.kinds) && old.kinds.length) r.kinds = old.kinds.slice();
+    if (Array.isArray(old.days) && old.days.length === 7) r.days = old.days.slice();
+    ["weekday", "weekend", "holiday"].forEach((k) => { if (isPlainObject(old[k])) r[k] = Object.assign({}, r[k], old[k]); });
+    out[KEYS.push] = JSON.stringify(Object.assign({}, push, { random: r }));
+  }
+  out[SCHEMA_KEY] = "3";
+  return out;
+}
+
 /* Run every pending migration. Returns a new map; never mutates the input. */
 export function migrateMap(map, textToId, opts) {
   const o = Object.assign({ now: Date.now(), snapshot: true }, opts || {});
@@ -227,6 +255,10 @@ export function migrateMap(map, textToId, opts) {
   if (v < 2) {
     current = migrate1to2(current, o);
     v = 2;
+  }
+  if (v < 3) {
+    current = migrate2to3(current, o);
+    v = 3;
   }
   return current;
 }

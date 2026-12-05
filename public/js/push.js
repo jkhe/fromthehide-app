@@ -5,19 +5,24 @@
 
 import { KEYS, getJSON, setJSON } from "./store.js";
 import { enabledDeckIds } from "./decks.js";
+import { DEFAULT_RANDOM, copyRandom } from "./notify-settings.js";
+
+export { DEFAULT_RANDOM };
 
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const DEFAULT_WEEKLY = { enabled: true, day: 6, time: "08:30" };
-/* Same defaults as the server (worker/index.js DEFAULT_RANDOM). */
-export const DEFAULT_RANDOM = { enabled: true, min: 1, max: 3, start: "09:00", end: "19:00", kinds: ["pair", "colour"] };
 
 export function weeklySettings(state) {
   return Object.assign({}, DEFAULT_WEEKLY, (state && state.weekly) || {});
 }
 
 export function randomSettings(state) {
-  const r = Object.assign({}, DEFAULT_RANDOM, (state && state.random) || {});
-  r.kinds = (r.kinds || DEFAULT_RANDOM.kinds).slice();
+  const r = Object.assign(copyRandom(DEFAULT_RANDOM), copyRandom((state && state.random) || {}));
+  ["weekday", "weekend", "holiday"].forEach((k) => { r[k] = Object.assign({}, DEFAULT_RANDOM[k], r[k] || {}); });
+  if (!Array.isArray(r.days) || r.days.length !== 7) r.days = DEFAULT_RANDOM.days.slice();
+  if (!Array.isArray(r.kinds) || !r.kinds.length) r.kinds = DEFAULT_RANDOM.kinds.slice();
+  delete r.start;
+  delete r.end;
   return r;
 }
 

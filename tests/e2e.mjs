@@ -74,7 +74,7 @@ await step("migration: schema version, ids, snapshot", async () => {
     snap: !!localStorage.getItem("fth-pre-v1-snapshot"),
     oldLogs: localStorage.getItem("fth-location-logs")
   }));
-  assert.equal(s.v, "2");
+  assert.equal(s.v, "3");
   assert.equal(s.scores["core-c001"], 3);
   assert.ok(s.snap);
   assert.equal(s.oldLogs, null);
@@ -488,7 +488,7 @@ await step("export downloads a dated backup where sharing isn't available", asyn
   exported = fs.readFileSync(p, "utf8");
   const obj = JSON.parse(exported);
   assert.equal(obj.app, "from.the.hide");
-  assert.equal(obj.schemaVersion, 2);
+  assert.equal(obj.schemaVersion, 3);
   assert.ok(obj.data["fth-fieldlog"]);
   await closeSettings(page);
 });

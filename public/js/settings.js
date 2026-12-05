@@ -11,6 +11,7 @@ import {
   getPushState, enablePush, pushDiagnostics, saveNotifSettings, sendTest, disablePush, syncDecks
 } from "./push.js";
 import { openSheet, closeSheet } from "./nav.js";
+import { randomSummary } from "./notify-settings.js";
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -198,6 +199,21 @@ function renderDecks() {
 }
 
 /* ---------- NOTIFICATIONS ---------- */
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function addDays(key, n) {
+  const d = new Date(key + "T12:00:00");
+  d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function formatHolidayDate(key) {
+  return new Date(key + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+}
+
 function renderNotifications(message) {
   const outer = document.getElementById("settings-notifications");
   outer.innerHTML = "";
@@ -220,7 +236,7 @@ function renderNotifications(message) {
   const status = el("div", "status-line", message || "");
 
   if (!state.enabled || permission() !== "granted") {
-    box.appendChild(el("div", "settings-note", "1-3 a day at random, 09:00-19:00: a prompt pair or a colour pairing. Plus a weekly prompt pair. Tap one to open it. Needs a connection."));
+    box.appendChild(el("div", "settings-note", "1-3 a day at random times (weekdays 16:30-19:00, weekends 09:00-18:00, all changeable): a prompt pair or a colour pairing. Plus a weekly prompt pair. Tap one to open it. Needs a connection."));
     if (permission() === "denied") {
       box.appendChild(el("div", "settings-note", "Notifications are blocked. Allow them in iOS Settings > Notifications > from.the.hide, then come back here."));
     }
@@ -280,27 +296,51 @@ function renderNotifications(message) {
   }
 
   /* random, through the day */
-  box.appendChild(switchRow("Through the day", random.min + "-" + random.max + " a day at random times", random.enabled, "Random notifications",
+  const summary = random.enabled ? randomSummary(random) : "Off";
+  box.appendChild(switchRow("Through the day", summary, random.enabled, "Random notifications",
     () => persist({ random: { enabled: !random.enabled } }, random.enabled ? "Random notifications off." : "Random notifications on.")));
 
   if (random.enabled) {
-    const grid = el("div", "notif-grid");
-    const from = timeField("from", random.start);
-    const until = timeField("until", random.end);
-    grid.appendChild(from.label);
-    grid.appendChild(until.label);
-    box.appendChild(grid);
-    const saveWindow = () => {
-      const a = from.input.value, b = until.input.value;
-      const mins = (t) => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
-      if (!a || !b || mins(b) - mins(a) < 60) {
-        status.textContent = "Leave at least an hour between from and until.";
-        return;
-      }
-      persist({ random: { start: a, end: b } }, "Saved: between " + a + " and " + b + ", London time.");
-    };
-    from.input.addEventListener("change", saveWindow);
-    until.input.addEventListener("change", saveWindow);
+    const mins = (t) => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
+
+    /* day switches, Monday first */
+    box.appendChild(el("div", "field-label notif-sub", "days"));
+    const days = el("div", "segmented notif-days");
+    [[1, "M", "Monday"], [2, "T", "Tuesday"], [3, "W", "Wednesday"], [4, "T", "Thursday"], [5, "F", "Friday"], [6, "S", "Saturday"], [0, "S", "Sunday"]].forEach(([i, letter, name]) => {
+      const b = el("button", "", letter);
+      b.setAttribute("aria-pressed", random.days[i] ? "true" : "false");
+      b.setAttribute("aria-label", name);
+      b.addEventListener("click", () => {
+        const next = random.days.slice();
+        next[i] = !next[i];
+        persist({ random: { days: next } }, name + (next[i] ? " on." : " off."));
+      });
+      days.appendChild(b);
+    });
+    box.appendChild(days);
+
+    /* WEEKDAYS and WEEKENDS windows */
+    [["weekday", "weekdays"], ["weekend", "weekends"]].forEach(([key, title]) => {
+      box.appendChild(el("div", "field-label notif-sub", title));
+      const grid = el("div", "notif-grid notif-window");
+      const from = timeField("from", random[key].start);
+      const until = timeField("until", random[key].end);
+      from.input.setAttribute("aria-label", title + " from");
+      until.input.setAttribute("aria-label", title + " until");
+      grid.appendChild(from.label);
+      grid.appendChild(until.label);
+      box.appendChild(grid);
+      const saveWindow = () => {
+        const a = from.input.value, b = until.input.value;
+        if (!a || !b || mins(b) - mins(a) < 60) {
+          status.textContent = "Leave at least an hour between from and until.";
+          return;
+        }
+        persist({ random: { [key]: { start: a, end: b } } }, "Saved: " + title + " " + a + "-" + b + ", London time.");
+      };
+      from.input.addEventListener("change", saveWindow);
+      until.input.addEventListener("change", saveWindow);
+    });
 
     const kinds = el("div", "segmented notif-kinds");
     [["pair", "prompt pair"], ["colour", "colour pairing"]].forEach(([kind, text]) => {
@@ -318,6 +358,47 @@ function renderNotifications(message) {
       kinds.appendChild(b);
     });
     box.appendChild(kinds);
+
+    /* holiday: every day on, weekend hours */
+    const hol = random.holiday;
+    const holMeta = hol.enabled
+      ? formatHolidayDate(hol.from) + " to " + formatHolidayDate(hol.until) + ": every day, weekend hours"
+      : "every day, weekend hours";
+    box.appendChild(switchRow("Holiday", holMeta, hol.enabled, "Holiday mode", () => {
+      if (hol.enabled) {
+        persist({ random: { holiday: { enabled: false, from: hol.from, until: hol.until } } }, "Holiday off.");
+        return;
+      }
+      const from = hol.from && hol.until && hol.until >= todayKey() ? hol.from : todayKey();
+      const until = hol.from && hol.until && hol.until >= todayKey() ? hol.until : addDays(from, 20);
+      persist({ random: { holiday: { enabled: true, from: from, until: until } } }, "Holiday on.");
+    }));
+    if (hol.enabled) {
+      const grid = el("div", "notif-grid");
+      const fromL = el("label", "field-label", "from");
+      const fromI = el("input", "field");
+      fromI.type = "date";
+      fromI.value = hol.from;
+      fromL.appendChild(fromI);
+      const untilL = el("label", "field-label", "until");
+      const untilI = el("input", "field");
+      untilI.type = "date";
+      untilI.value = hol.until;
+      untilL.appendChild(untilI);
+      grid.appendChild(fromL);
+      grid.appendChild(untilL);
+      box.appendChild(grid);
+      const saveHoliday = () => {
+        if (!fromI.value || !untilI.value || untilI.value < fromI.value) {
+          status.textContent = "The holiday has to end on or after it starts.";
+          return;
+        }
+        persist({ random: { holiday: { enabled: true, from: fromI.value, until: untilI.value } } },
+          "Saved: holiday " + formatHolidayDate(fromI.value) + " to " + formatHolidayDate(untilI.value) + ".");
+      };
+      fromI.addEventListener("change", saveHoliday);
+      untilI.addEventListener("change", saveHoliday);
+    }
   }
 
   /* weekly */

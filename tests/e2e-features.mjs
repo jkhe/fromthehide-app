@@ -1,0 +1,123 @@
+/* End-to-end checks for the features added in version 27 onwards, on an
+   iPhone-sized WebKit page with touch.
+   Usage: serve public/ on a port, then
+     PW_FROM=~/Code/test-tools/ node tests/e2e-features.mjs http://127.0.0.1:8731 */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+
+const require = createRequire(process.env.PW_FROM || import.meta.url);
+const { webkit, devices } = require("playwright");
+
+const BASE = process.argv[2] || "http://127.0.0.1:8731";
+const core = JSON.parse(fs.readFileSync(new URL("../public/decks/core.json", import.meta.url), "utf8"));
+
+let failed = 0;
+async function step(name, fn) {
+  try {
+    await fn();
+    console.log("ok   " + name);
+  } catch (e) {
+    failed++;
+    console.log("FAIL " + name + "\n     " + e.message.split("\n").slice(0, 8).join("\n     "));
+  }
+}
+
+const browser = await webkit.launch();
+
+/* A Home Screen app with notifications allowed: iOS checks stubbed, server stubbed. */
+async function freshPage(seed, opts) {
+  /* service workers blocked so the stubbed /api routes are used (offline is covered by e2e-sw.mjs) */
+  const ctx = await browser.newContext(Object.assign({}, devices["iPhone 13"], { serviceWorkers: "block" }, (opts && opts.ctx) || {}));
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errors.push(m.text()); });
+  const posted = [];
+  await page.route("**/api/settings", async (r) => { posted.push(JSON.parse(r.request().postData())); await r.fulfill({ json: { ok: true } }); });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { get: () => true });
+    if (!("PushManager" in window)) window.PushManager = function () {};
+    if (!("Notification" in window)) window.Notification = { requestPermission: async () => "granted" };
+    Object.defineProperty(window.Notification, "permission", { get: () => "granted", configurable: true });
+  });
+  await page.goto(BASE + "/manifest.json");
+  await page.evaluate((data) => {
+    localStorage.clear();
+    Object.keys(data || {}).forEach((k) => localStorage.setItem(k, data[k]));
+  }, seed || {});
+  await page.goto(BASE + "/");
+  await page.waitForSelector("#look-body > *");
+  return { ctx, page, errors, posted };
+}
+
+/* ---------- 2. notification days, windows and holiday ---------- */
+
+const oldPush = {
+  enabled: true, endpoint: "https://web.push.apple.com/e2e",
+  weekly: { enabled: true, day: 6, time: "08:30" },
+  random: { enabled: true, min: 1, max: 3, start: "09:00", end: "19:00", kinds: ["pair"] }
+};
+
+{
+  const { ctx, page, errors, posted } = await freshPage({ "fth-schema-version": "2", "fth-push": JSON.stringify(oldPush), "fth-decks-enabled": '["core"]' });
+
+  await step("notifications: old settings migrate to day switches and two windows", async () => {
+    const s = await page.evaluate(() => ({ v: localStorage.getItem("fth-schema-version"), push: JSON.parse(localStorage.getItem("fth-push")), snap: !!localStorage.getItem("fth-pre-v3-snapshot") }));
+    assert.equal(s.v, "3");
+    assert.ok(s.snap);
+    assert.deepEqual(s.push.random.kinds, ["pair"]);
+    assert.deepEqual(s.push.random.weekday, { start: "16:30", end: "19:00" });
+    assert.deepEqual(s.push.random.weekend, { start: "09:00", end: "18:00" });
+  });
+
+  await step("notifications: Settings shows the one-line summary", async () => {
+    await page.click("#settings-btn");
+    await page.waitForSelector("#settings.active");
+    await page.waitForSelector("#settings-notifications .notif-days");
+    const text = await page.locator("#settings-notifications").innerText();
+    assert.match(text, /1-3 a day\. Weekdays 16:30-19:00, weekends 09:00-18:00\./i);
+  });
+
+  await step("notifications: switching weekdays off saves and updates the summary", async () => {
+    for (const d of ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]) {
+      await page.locator('#settings-notifications .notif-days button[aria-label="' + d + '"]').tap();
+      await page.waitForFunction((day) => document.querySelector('#settings-notifications .notif-days button[aria-label="' + day + '"]').getAttribute("aria-pressed") === "false", d);
+    }
+    const last = posted[posted.length - 1].settings.random;
+    assert.deepEqual(last.days, [true, false, false, false, false, false, true]);
+    assert.match(await page.locator("#settings-notifications").innerText(), /1-3 a day\. Weekends 09:00-18:00\./i);
+  });
+
+  await step("notifications: changing the weekend window saves it", async () => {
+    await page.fill('input[aria-label="weekends from"]', "10:00");
+    await page.locator('input[aria-label="weekends from"]').dispatchEvent("change");
+    await page.waitForFunction(() => /weekends 10:00-18:00/i.test(document.querySelector("#settings-notifications").innerText));
+    assert.deepEqual(posted[posted.length - 1].settings.random.weekend, { start: "10:00", end: "18:00" });
+  });
+
+  await step("notifications: a window under an hour is refused", async () => {
+    const n = posted.length;
+    await page.fill('input[aria-label="weekdays until"]', "16:45");
+    await page.locator('input[aria-label="weekdays until"]').dispatchEvent("change");
+    await page.waitForFunction(() => /at least an hour/.test(document.querySelector("#settings-notifications").innerText));
+    assert.equal(posted.length, n);
+  });
+
+  await step("notifications: holiday mode turns on with dates and saves", async () => {
+    await page.locator('#settings-notifications button[aria-label="Holiday mode"]').tap();
+    await page.waitForFunction(() => document.querySelector('#settings-notifications button[aria-label="Holiday mode"]').getAttribute("aria-pressed") === "true");
+    const h = posted[posted.length - 1].settings.random.holiday;
+    assert.equal(h.enabled, true);
+    assert.match(h.from, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(h.until > h.from);
+    assert.match(await page.locator("#settings-notifications").innerText(), /every day, weekend hours/i);
+  });
+
+  await step("notifications: no page errors", async () => assert.deepEqual(errors, []));
+  await ctx.close();
+}
+
+await browser.close();
+console.log(failed ? failed + " failed" : "all passed");
+process.exit(failed ? 1 : 0);

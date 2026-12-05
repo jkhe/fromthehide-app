@@ -44,7 +44,7 @@ test("migration v0 -> v1 keeps every piece of data", () => {
   const before = v0Fixture();
   const after = migrateMap(before, textToId, { now: NOW });
 
-  assert.equal(after[SCHEMA_KEY], "2");
+  assert.equal(after[SCHEMA_KEY], "3");
 
   // snapshot of the untouched originals
   const snap = P(after, SNAPSHOT_KEY);
@@ -120,7 +120,7 @@ test("migration on a real Storage object writes version last and touches nothing
   const res = migrateLocalStorage(s, textToId);
   assert.equal(res.migrated, true);
   assert.equal(s.getItem("unrelated-key"), "keep me");
-  assert.equal(s.getItem(SCHEMA_KEY), "2");
+  assert.equal(s.getItem(SCHEMA_KEY), "3");
   assert.equal(migrateLocalStorage(s, textToId).migrated, false);
 });
 
@@ -229,7 +229,7 @@ test("v1 -> v2 removes the sold Sigma 45mm and keeps a snapshot", () => {
     [KEYS.log]: JSON.stringify([{ shade: "Rust", note: "n", timestamp: 1, returned: false }])
   };
   const after = migrateMap(v1, textToId, { now: NOW });
-  assert.equal(after[SCHEMA_KEY], "2");
+  assert.equal(after[SCHEMA_KEY], "3");
   assert.deepEqual(P(after, KEYS.lenses).map((l) => l.id), ["ricoh-28", "mine-1"]);
   assert.deepEqual(P(after, KEYS.lensesToday), ["mine-1"]);
   assert.equal(after[KEYS.log], v1[KEYS.log]); // nothing else touched
@@ -243,4 +243,30 @@ test("v1 -> v2 removes the sold Sigma 45mm and keeps a snapshot", () => {
   const after2 = migrateMap(without, textToId, { now: NOW });
   assert.equal(after2[KEYS.lenses], without[KEYS.lenses]);
   assert.equal(after2[KEYS.lensesToday], without[KEYS.lensesToday]);
+});
+
+test("v2 -> v3 keeps on/off, min, max and kinds, applies the new windows, snapshot first", () => {
+  const push = { enabled: true, endpoint: "https://web.push.apple.com/x", weekly: { enabled: true, day: 6, time: "08:30" },
+    random: { enabled: true, min: 2, max: 4, start: "09:00", end: "19:00", kinds: ["colour"] } };
+  const v2 = { [SCHEMA_KEY]: "2", [KEYS.push]: JSON.stringify(push), [KEYS.log]: JSON.stringify([{ shade: "Rust", note: "", timestamp: 1, returned: false }]) };
+  const after = migrateMap(v2, textToId, { now: NOW });
+  assert.equal(after[SCHEMA_KEY], "3");
+  const p = JSON.parse(after[KEYS.push]);
+  assert.equal(p.endpoint, push.endpoint);
+  assert.deepEqual(p.weekly, push.weekly);
+  assert.equal(p.random.enabled, true);
+  assert.equal(p.random.min, 2);
+  assert.equal(p.random.max, 4);
+  assert.deepEqual(p.random.kinds, ["colour"]);
+  assert.deepEqual(p.random.days, [true, true, true, true, true, true, true]);
+  assert.deepEqual(p.random.weekday, { start: "16:30", end: "19:00" });
+  assert.deepEqual(p.random.weekend, { start: "09:00", end: "18:00" });
+  assert.equal(p.random.start, undefined);
+  assert.equal(after[KEYS.log], v2[KEYS.log]);
+  assert.equal(JSON.parse(after["fth-pre-v3-snapshot"]).data[KEYS.push], v2[KEYS.push]);
+  // a phone that never turned notifications on: nothing to change, no snapshot
+  const plain = migrateMap({ [SCHEMA_KEY]: "2" }, textToId, { now: NOW });
+  assert.equal(plain[SCHEMA_KEY], "3");
+  assert.equal(plain["fth-pre-v3-snapshot"], undefined);
+  assert.equal(plain[KEYS.push], undefined);
 });

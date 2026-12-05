@@ -47,10 +47,11 @@ PROMPT_REVIEW.md         flagged prompts (prompts themselves unchanged)
 ## Stored data
 
 Everything lives in `localStorage` under `fth-` keys, versioned by
-`fth-schema-version` (currently `2`). On load, `migrate.js` upgrades older
+`fth-schema-version` (currently `3`). On load, `migrate.js` upgrades older
 data in place. Before the first migration it saves an untouched copy of every
 `fth-` key in `fth-pre-v1-snapshot`; version 2 (Sigma 45mm removed) copies the
-two lens keys to `fth-pre-v2-snapshot` first. Import does the same in
+two lens keys to `fth-pre-v2-snapshot` first; version 3 (notification days and
+windows) copies `fth-push` to `fth-pre-v3-snapshot` first. Import does the same in
 `fth-pre-import-snapshot`.
 
 | Key | Contents |
@@ -113,15 +114,20 @@ Netlify only builds when `legacy/` changes (the `ignore` rule in
 - The phone's subscription and its notification settings are stored in Cloudflare KV.
 - A Cron Trigger runs every 5 minutes. The worker works out London local time
   itself, so BST and GMT are both right.
-- **Through the day** (on by default): 1-3 a day at random times between
-  09:00 and 19:00 (changeable), at least an hour apart. The times are planned
-  the first time the cron sees a new London day; a time missed by over an hour
-  (phone off, push service down) is skipped. Each one is, at random, either
+- **Through the day** (on by default): 1-3 a day at random times on the days
+  switched on (all seven by default), inside that day's window: WEEKDAYS
+  (default 16:30-19:00) or WEEKENDS (default 09:00-18:00). HOLIDAY mode, with
+  a from and until date, turns every day on and gives it weekend hours. Times
+  are at least an hour apart where the window allows (closer in a short
+  window). They are planned the first time the cron sees a new London day; a
+  time missed by over an hour (phone off, push service down) is skipped.
+  Each one is, at random, either
   - a prompt pair: one axis-matched CONTAINER + ATTENTION from the decks that
     are switched on; tapping it opens LOOK on that pair (`/?c=<containerId>&a=<attentionId>`), or
   - a colour pairing: two random shades with their temperature and brightness
     statements; tapping it opens the pairing view (`/?pa=<shade>&pb=<shade>`).
-  Either kind can be switched off.
+  Either kind can be switched off. The defaults live in
+  `public/js/notify-settings.js`, shared by the app and the server.
 - **Weekly** (on by default, Saturday 08:30): a prompt pair. Due from the chosen
   time for an hour, sent once that day.
 - SEND TEST sends one of the random kinds straight away.
@@ -170,6 +176,8 @@ sync and git don't mix). The browser tests need Playwright, installed once
 outside the repo in `~/Code/test-tools` (`npm i playwright` there, then
 `npx playwright install webkit chromium`). They use iPhone-sized viewports:
 
+Or run everything with `sh tests/run-all.sh`.
+
 ```bash
 python3 -m http.server 8731 --directory public &
 python3 -m http.server 8732 --directory legacy &
@@ -178,6 +186,7 @@ node tests/e2e.mjs http://127.0.0.1:8731 webkit
 node tests/e2e.mjs http://127.0.0.1:8731 chromium
 node tests/e2e-sw.mjs
 node tests/e2e-mobile.mjs http://127.0.0.1:8731
+node tests/e2e-features.mjs http://127.0.0.1:8731
 node tests/e2e-legacy.mjs http://127.0.0.1:8732 http://127.0.0.1:8731
 ```
 

@@ -1638,3 +1638,19 @@ input, textarea {
   text-transform: uppercase;
   opacity: 0.55;
 }
+
+.notif-sub {
+  margin: 14px 0 6px;
+}
+
+.notif-days {
+  margin-bottom: 4px;
+}
+
+.notif-days button {
+  padding: 10px 0;
+}
+
+.notif-window {
+  margin-top: 0;
+}

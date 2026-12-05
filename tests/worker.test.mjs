@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { webcrypto as crypto } from "node:crypto";
 import { encryptPayload, vapidJwt, b64urlEncode, b64urlDecode } from "../worker/webpush.js";
-import worker, { londonNow, runDue, NOTIFICATION_TYPES, cleanSettings, planDay, randomPayload } from "../worker/index.js";
+import worker, { londonNow, runDue, NOTIFICATION_TYPES, cleanSettings, planDay, randomPayload, windowFor, DEFAULT_RANDOM } from "../worker/index.js";
 import { SHADE_BY_NAME } from "../public/js/data.js";
 
 const subtle = crypto.subtle;
@@ -157,37 +157,70 @@ function seeded(seed) {
   };
 }
 
-test("settings: old records get random notifications with the agreed defaults", () => {
+test("settings: defaults, and older records keep min, max and kinds but get the new windows", () => {
   const s = cleanSettings({ weekly: { day: 6, time: "08:30" }, decks: ["core"] });
-  assert.deepEqual(s.random, { enabled: true, min: 1, max: 3, start: "09:00", end: "19:00", kinds: ["pair", "colour"] });
+  assert.deepEqual(s.random, DEFAULT_RANDOM);
+  assert.deepEqual(s.random.weekday, { start: "16:30", end: "19:00" });
+  assert.deepEqual(s.random.weekend, { start: "09:00", end: "18:00" });
+  assert.deepEqual(s.random.days, [true, true, true, true, true, true, true]);
   assert.equal(s.weekly.enabled, true);
-  const bad = cleanSettings({ random: { enabled: false, start: "18:00", end: "18:30", kinds: ["nope"], min: 9, max: 0 } });
+  // the shape stored by version 23-26: one window for every day
+  const old = cleanSettings({ random: { enabled: true, min: 2, max: 4, start: "09:00", end: "19:00", kinds: ["colour"] } });
+  assert.equal(old.random.min, 2);
+  assert.equal(old.random.max, 4);
+  assert.deepEqual(old.random.kinds, ["colour"]);
+  assert.deepEqual(old.random.weekday, DEFAULT_RANDOM.weekday);
+  assert.deepEqual(old.random.weekend, DEFAULT_RANDOM.weekend);
+  assert.equal(old.random.start, undefined);
+  // nonsense falls back
+  const bad = cleanSettings({ random: { enabled: false, weekday: { start: "18:00", end: "18:30" }, days: [1, 2], kinds: ["nope"], min: 9, max: 0, holiday: { enabled: true, from: "2026-12-30", until: "2026-12-01" } } });
   assert.equal(bad.random.enabled, false);
-  assert.equal(bad.random.start, "09:00"); // window under an hour falls back
+  assert.deepEqual(bad.random.weekday, DEFAULT_RANDOM.weekday); // under an hour
+  assert.equal(bad.random.days.length, 7);
   assert.deepEqual(bad.random.kinds, ["pair", "colour"]);
+  assert.equal(bad.random.holiday.enabled, false); // from after until
   assert.ok(bad.random.min >= 1 && bad.random.max >= bad.random.min && bad.random.max <= 6);
-  assert.deepEqual(cleanSettings({ random: { kinds: ["colour"] } }).random.kinds, ["colour"]);
 });
 
-test("planDay: 1-3 times inside the window, at least an hour apart", () => {
+test("windowFor: weekday, weekend, day switched off, holiday", () => {
+  const rs = cleanSettings({ random: { days: [true, false, true, true, true, true, true],
+    holiday: { enabled: true, from: "2026-12-19", until: "2027-01-03" } } }).random;
+  const d = (weekday, dateKey) => ({ weekday, dateKey, minutes: 0 });
+  assert.deepEqual(windowFor(rs, d(2, "2026-12-08")), { start: "16:30", end: "19:00" }); // Tuesday
+  assert.deepEqual(windowFor(rs, d(6, "2026-12-12")), { start: "09:00", end: "18:00" }); // Saturday
+  assert.equal(windowFor(rs, d(1, "2026-12-14")), null); // Monday switched off
+  assert.deepEqual(windowFor(rs, d(1, "2026-12-21")), { start: "09:00", end: "18:00" }); // Monday, on holiday
+  assert.deepEqual(windowFor(rs, d(3, "2027-01-03")), { start: "09:00", end: "18:00" }); // last holiday day
+  assert.deepEqual(windowFor(rs, d(1, "2027-01-04")), null); // back to school, Monday off
+  const ended = Object.assign({}, rs, { holiday: Object.assign({}, rs.holiday, { enabled: false }) });
+  assert.equal(windowFor(ended, d(1, "2026-12-21")), null);
+});
+
+test("planDay: 1-3 times inside each window, spread out", () => {
   const rs = cleanSettings({}).random;
-  const counts = new Set();
-  for (let seed = 1; seed < 400; seed++) {
-    const t = planDay(rs, seeded(seed));
-    counts.add(t.length);
-    assert.ok(t.length >= 1 && t.length <= 3);
-    t.forEach((m, i) => {
-      assert.ok(m >= 9 * 60 && m < 19 * 60, "inside 09:00-19:00");
-      if (i) assert.ok(m - t[i - 1] >= 60, "an hour apart");
-    });
+  for (const win of [rs.weekday, rs.weekend]) {
+    const lo = parseInt(win.start, 10) * 60 + parseInt(win.start.slice(3), 10);
+    const hi = parseInt(win.end, 10) * 60 + parseInt(win.end.slice(3), 10);
+    const counts = new Set();
+    for (let seed = 1; seed < 400; seed++) {
+      const t = planDay(rs, win, seeded(seed));
+      counts.add(t.length);
+      assert.ok(t.length >= 1 && t.length <= 3);
+      const gap = Math.min(60, Math.floor((hi - lo) / t.length));
+      t.forEach((m, i) => {
+        assert.ok(m >= lo && m < hi, "inside " + win.start + "-" + win.end);
+        if (i) assert.ok(m - t[i - 1] >= gap, "spread out");
+      });
+    }
+    assert.deepEqual([...counts].sort(), [1, 2, 3]);
   }
-  assert.deepEqual([...counts].sort(), [1, 2, 3]);
 });
 
 test("random: planned once a day, sent at each time, missed ones skipped", () => {
   const T = NOTIFICATION_TYPES.random;
   const record = { settings: cleanSettings({}), lastSent: {} };
-  const at = (hhmm) => ({ weekday: 3, dateKey: "2026-12-09", minutes: parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3), 10) });
+  // Saturday: weekend window 09:00-18:00
+  const at = (hhmm) => ({ weekday: 6, dateKey: "2026-12-12", minutes: parseInt(hhmm.slice(0, 2), 10) * 60 + parseInt(hhmm.slice(3), 10) });
   assert.equal(T.prepare(record, at("00:05"), () => 0.99), true); // 3 times
   assert.equal(T.prepare(record, at("00:10"), () => 0.1), false); // same day: kept
   const times = record.randomPlan.times;
@@ -201,7 +234,7 @@ test("random: planned once a day, sent at each time, missed ones skipped", () =>
   assert.equal(T.isDue(record, at(hm(times[2]))), true);
   assert.equal(record.randomPlan.sent, 2);
   T.markSent(record);
-  assert.equal(T.isDue(record, at("18:59")), false);
+  assert.equal(T.isDue(record, at("17:59")), false);
   // switched on mid-afternoon: earlier times dropped
   const late = { settings: cleanSettings({}), lastSent: {} };
   T.prepare(late, at("15:00"), () => 0.99);
@@ -210,6 +243,74 @@ test("random: planned once a day, sent at each time, missed ones skipped", () =>
   const off = { settings: cleanSettings({ random: { enabled: false } }), lastSent: {} };
   assert.equal(T.prepare(off, at("00:05")), false);
   assert.equal(T.isDue(off, at("12:00")), false);
+  // a day switched off: an empty plan, nothing due
+  const sat = { settings: cleanSettings({ random: { days: [true, true, true, true, true, true, false] } }), lastSent: {} };
+  T.prepare(sat, at("00:05"), () => 0.99);
+  assert.deepEqual(sat.randomPlan.times, []);
+  assert.equal(T.isDue(sat, at("12:00")), false);
+});
+
+/* Run the cron every 5 minutes from `fromIso` for `days` days; return each send with its London time. */
+async function simulate(settings, fromIso, days, seed) {
+  const env = memEnv();
+  const ua = await makeBrowserSub();
+  await worker.fetch(new Request("https://app.fromthehide.uk/api/subscribe", { method: "POST", body: JSON.stringify({
+    subscription: { endpoint: "https://web.push.apple.com/sim", keys: { p256dh: ua.p256dh, auth: ua.auth } },
+    settings: Object.assign({ weekly: { enabled: false, day: 6, time: "08:30" }, decks: ["core"] }, settings)
+  }) }), env);
+  const sent = [];
+  const start = Date.parse(fromIso);
+  const rand = seeded(seed);
+  for (let t = start; t < start + days * 24 * 3600 * 1000; t += 5 * 60 * 1000) {
+    const now = londonNow(new Date(t));
+    await runDue(env, new Date(t), { sendPush: async (sub, payload) => { sent.push({ now, payload }); return { status: 201, ok: true, gone: false }; }, rand });
+  }
+  return sent;
+}
+
+const mins = (t) => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3), 10);
+
+test("cron across the clocks going forward (29 Mar 2026): right windows in London time, 1-3 a day", async () => {
+  // Thursday 26 March 00:00 GMT to Tuesday 31 March, BST from Sunday 01:00 GMT
+  for (const seed of [3, 7, 11]) {
+    const sent = await simulate({}, "2026-03-26T00:00:00Z", 6, seed);
+    const perDay = {};
+    sent.forEach(({ now, payload }) => {
+      perDay[now.dateKey] = (perDay[now.dateKey] || 0) + 1;
+      const weekend = now.weekday === 0 || now.weekday === 6;
+      const lo = weekend ? mins("09:00") : mins("16:30");
+      const hi = weekend ? mins("18:00") : mins("19:00");
+      assert.ok(now.minutes >= lo && now.minutes < hi, payload.kind + " at " + now.dateKey + " " + now.minutes + " outside its window");
+    });
+    for (const day of ["2026-03-26", "2026-03-27", "2026-03-28", "2026-03-29", "2026-03-30", "2026-03-31"]) {
+      assert.ok(perDay[day] >= 1 && perDay[day] <= 3, day + ": " + perDay[day]);
+    }
+  }
+});
+
+test("cron across the clocks going back (25 Oct 2026)", async () => {
+  const sent = await simulate({}, "2026-10-23T00:00:00Z", 4, 5);
+  const days = new Set(sent.map((x) => x.now.dateKey));
+  assert.deepEqual([...days].sort(), ["2026-10-23", "2026-10-24", "2026-10-25", "2026-10-26"]);
+  sent.forEach(({ now }) => {
+    const weekend = now.weekday === 0 || now.weekday === 6;
+    assert.ok(now.minutes >= (weekend ? mins("09:00") : mins("16:30")) && now.minutes < (weekend ? mins("18:00") : mins("19:00")));
+  });
+});
+
+test("cron with only weekend days on: nothing Monday to Friday", async () => {
+  const sent = await simulate({ random: { days: [true, false, false, false, false, false, true] } }, "2026-12-07T00:00:00Z", 7, 9);
+  assert.ok(sent.length >= 2);
+  sent.forEach(({ now }) => assert.ok(now.weekday === 0 || now.weekday === 6, "sent on weekday " + now.weekday));
+  sent.forEach(({ now }) => assert.ok(now.minutes >= mins("09:00") && now.minutes < mins("18:00")));
+});
+
+test("cron on holiday: weekdays get weekend hours, even a day switched off", async () => {
+  const sent = await simulate({ random: { days: [true, false, false, false, false, false, true],
+    holiday: { enabled: true, from: "2026-12-21", until: "2027-01-01" } } }, "2026-12-21T00:00:00Z", 5, 13);
+  const days = new Set(sent.map((x) => x.now.dateKey));
+  assert.equal(days.size, 5); // Monday to Friday, all on
+  sent.forEach(({ now }) => assert.ok(now.minutes >= mins("09:00") && now.minutes < mins("18:00")));
 });
 
 test("random payload: a colour pairing names two real shades with their statements", async () => {
@@ -227,22 +328,3 @@ test("random payload: a colour pairing names two real shades with their statemen
   assert.ok(pair.c && pair.a);
 });
 
-test("cron: random notifications go out through the day, one per planned time", async () => {
-  const env = memEnv();
-  const ua = await makeBrowserSub();
-  await worker.fetch(new Request("https://app.fromthehide.uk/api/subscribe", { method: "POST", body: JSON.stringify({
-    subscription: { endpoint: "https://web.push.apple.com/r", keys: { p256dh: ua.p256dh, auth: ua.auth } },
-    settings: { weekly: { enabled: false, day: 6, time: "08:30" }, decks: ["core"] }
-  }) }), env);
-  const sent = [];
-  const fakeSend = async (sub, payload) => { sent.push(payload); return { status: 201, ok: true, gone: false }; };
-  // every 5 minutes through Wednesday 9 Dec 2026 (GMT)
-  const start = Date.parse("2026-12-09T00:00:00Z");
-  for (let t = start; t < start + 24 * 3600 * 1000; t += 5 * 60 * 1000) {
-    await runDue(env, new Date(t), { sendPush: fakeSend, rand: seeded(7) });
-  }
-  const plan = Object.values(JSON.parse(env._kv.get("subs")))[0].randomPlan;
-  assert.equal(sent.length, plan.times.length);
-  assert.ok(sent.length >= 1 && sent.length <= 3);
-  sent.forEach((p) => assert.ok(p.kind === "pair" || p.kind === "colour"));
-});

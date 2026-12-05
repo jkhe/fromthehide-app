@@ -3,7 +3,8 @@
    - /api/* endpoints keep the push subscription and settings in KV.
    - A Cron Trigger runs every 5 minutes and sends any notification that is due:
      the weekly reminder, and 1-3 random ones a day (a prompt pair or a
-     colour pairing) at random times inside a daytime window.
+     colour pairing) at random times inside that day's window (weekdays,
+     weekends, or weekend hours every day while on holiday).
 
    Bindings (wrangler.jsonc): ASSETS (static assets), FTH_KV (KV namespace).
    Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY. Optional var: VAPID_SUBJECT. */
@@ -11,7 +12,10 @@
 import { buildPools, drawPair } from "../public/js/engine.js";
 import { ALL_SHADES } from "../public/js/data.js";
 import { temperatureStatement, brightnessStatement } from "../public/js/colour-math.js";
+import { DEFAULT_RANDOM } from "../public/js/notify-settings.js";
 import { sendPush } from "./webpush.js";
+
+export { DEFAULT_RANDOM };
 
 const SUBS_KEY = "subs";
 const MAX_SUBS = 10;
@@ -50,14 +54,24 @@ function validEndpoint(endpoint) {
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const RANDOM_KINDS = ["pair", "colour"];
-export const DEFAULT_RANDOM = { enabled: true, min: 1, max: 3, start: "09:00", end: "19:00", kinds: ["pair", "colour"] };
+const MIN_WINDOW = 60;
 
 function toMinutes(t) {
   const [h, m] = t.split(":").map((n) => parseInt(n, 10));
   return h * 60 + m;
 }
 
+function cleanWindow(w, fallback) {
+  const start = w && TIME_RE.test(w.start || "") ? w.start : fallback.start;
+  const end = w && TIME_RE.test(w.end || "") ? w.end : fallback.end;
+  if (toMinutes(end) - toMinutes(start) < MIN_WINDOW) return { start: fallback.start, end: fallback.end };
+  return { start: start, end: end };
+}
+
+/* Accepts every shape stored so far. Older records had one start/end window
+   for every day: min, max and kinds are kept, the new default windows apply. */
 export function cleanSettings(s) {
   const weekly = (s && s.weekly) || {};
   const day = Number.isInteger(weekly.day) && weekly.day >= 0 && weekly.day <= 6 ? weekly.day : 6;
@@ -65,18 +79,41 @@ export function cleanSettings(s) {
   const decks = Array.isArray(s && s.decks) ? s.decks.filter((d) => typeof d === "string").slice(0, 50) : ["core"];
 
   const r = (s && s.random) || {};
-  let start = TIME_RE.test(r.start || "") ? r.start : DEFAULT_RANDOM.start;
-  let end = TIME_RE.test(r.end || "") ? r.end : DEFAULT_RANDOM.end;
-  if (toMinutes(end) - toMinutes(start) < 60) { start = DEFAULT_RANDOM.start; end = DEFAULT_RANDOM.end; }
   const kinds = Array.isArray(r.kinds) ? r.kinds.filter((k) => RANDOM_KINDS.indexOf(k) !== -1) : DEFAULT_RANDOM.kinds.slice();
   const min = Number.isInteger(r.min) ? Math.max(1, Math.min(r.min, 6)) : DEFAULT_RANDOM.min;
   const max = Number.isInteger(r.max) ? Math.max(min, Math.min(r.max, 6)) : Math.max(min, DEFAULT_RANDOM.max);
+  const days = Array.isArray(r.days) && r.days.length === 7 ? r.days.map((d) => d !== false) : DEFAULT_RANDOM.days.slice();
+  const h = r.holiday || {};
+  const holiday = DATE_RE.test(h.from || "") && DATE_RE.test(h.until || "") && h.from <= h.until
+    ? { enabled: !!h.enabled, from: h.from, until: h.until }
+    : { enabled: false, from: null, until: null };
 
   return {
     weekly: { enabled: weekly.enabled !== false, day: day, time: time },
-    random: { enabled: r.enabled === undefined ? DEFAULT_RANDOM.enabled : !!r.enabled, min: min, max: max, start: start, end: end, kinds: kinds.length ? kinds : DEFAULT_RANDOM.kinds.slice() },
+    random: {
+      enabled: r.enabled === undefined ? DEFAULT_RANDOM.enabled : !!r.enabled,
+      min: min, max: max,
+      kinds: kinds.length ? kinds : DEFAULT_RANDOM.kinds.slice(),
+      days: days,
+      weekday: cleanWindow(r.weekday, DEFAULT_RANDOM.weekday),
+      weekend: cleanWindow(r.weekend, DEFAULT_RANDOM.weekend),
+      holiday: holiday
+    },
     decks: decks
   };
+}
+
+export function onHoliday(random, dateKey) {
+  const h = random.holiday;
+  return !!(h && h.enabled && h.from && h.until && dateKey >= h.from && dateKey <= h.until);
+}
+
+/* The window for one London day, or null if random notifications are off that day.
+   On holiday every day is on and uses the weekend window. */
+export function windowFor(random, now) {
+  if (onHoliday(random, now.dateKey)) return random.weekend;
+  if (!random.days[now.weekday]) return null;
+  return now.weekday === 0 || now.weekday === 6 ? random.weekend : random.weekday;
 }
 
 async function loadSubs(env) {
@@ -173,15 +210,15 @@ export async function randomPayload(env, record, tag, rand) {
   return promptPairPayload(env, record, tag);
 }
 
-/* Random times for one day: n of them between start and end, at least an
-   hour apart where the window allows. Minutes since midnight, sorted. */
-export function planDay(random, rand) {
+/* Random times for one day: n of them inside the window, spread out (an
+   hour apart where the window allows, closer in a short window).
+   Minutes since midnight, sorted. */
+export function planDay(random, window, rand) {
   const r = rand || Math.random;
-  const start = toMinutes(random.start), end = toMinutes(random.end);
+  const start = toMinutes(window.start), end = toMinutes(window.end);
   const span = end - start;
-  let n = random.min + Math.floor(r() * (random.max - random.min + 1));
-  const gap = 60;
-  n = Math.max(1, Math.min(n, Math.floor(span / gap) || 1));
+  const n = random.min + Math.floor(r() * (random.max - random.min + 1));
+  const gap = Math.min(60, Math.floor(span / n));
   /* split the window into n equal slots, one time in each, kept away from
      the slot edges so neighbours are always at least `gap` apart */
   const slot = span / n;
@@ -224,7 +261,8 @@ export const NOTIFICATION_TYPES = {
       if (!rs || !rs.enabled) return false;
       const plan = record.randomPlan;
       if (plan && plan.dateKey === now.dateKey) return false;
-      const times = planDay(rs, rand);
+      const win = windowFor(rs, now);
+      const times = win ? planDay(rs, win, rand) : [];
       /* if notifications were switched on mid-day, drop times already gone */
       record.randomPlan = { dateKey: now.dateKey, times: times.filter((t) => t >= now.minutes), sent: 0 };
       return true;

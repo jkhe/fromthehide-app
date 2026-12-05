@@ -1,7 +1,7 @@
 // Cloudflare Workers: static app from public/, API + weekly reminder from worker/.
 // Deployed by Cloudflare's Git integration on every push to main.
 {
-  "name": "from-the-hide-app",
+  "name": "fromthehide-app",
   "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "assets": {
@@ -11,10 +11,10 @@
     "not_found_handling": "none"
   },
   // KV namespace for push subscriptions and notification settings.
-  // No id: Cloudflare creates it on the first deploy (automatic provisioning).
-  // If you ever create it by hand, put its id here.
+  // Created automatically on the first deploy ("fromthehide-app-fth-kv");
+  // pinned here so later deploys always reuse it.
   "kv_namespaces": [
-    { "binding": "FTH_KV" }
+    { "binding": "FTH_KV", "id": "ce01b26e7ee4456eaba1547b82b08898" }
   ],
   // Every 5 minutes; the worker checks London time itself (BST/GMT safe).
   "triggers": { "crons": ["*/5 * * * *"] },

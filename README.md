@@ -103,9 +103,8 @@ IMPORT shows counts, then asks MERGE or REPLACE. Old-app backups are migrated as
 3. Push to `main`. Cloudflare builds and deploys automatically. The phone
    shows "update available, tap to reload" next time the app is opened.
 
-Pushing to `main` also triggers a Netlify deploy of `legacy/` (15 credits).
-To stop that, unlink the repo in Netlify (Site configuration > Build & deploy >
-Continuous deployment > Unlink) once the move is done.
+Netlify only builds when `legacy/` changes (the `ignore` rule in
+`netlify.toml`), so ordinary pushes cost no Netlify credits.
 
 ## Notifications (Web Push)
 
@@ -125,7 +124,7 @@ Continuous deployment > Unlink) once the move is done.
 ### Environment
 
 Set these as **secrets** on the Worker (Cloudflare dashboard > Workers & Pages >
-from-the-hide-app > Settings > Variables and Secrets). Never commit them.
+fromthehide-app > Settings > Variables and Secrets). Never commit them.
 
 | Name | What |
 |---|---|
@@ -141,8 +140,8 @@ node -e 'const c=require("crypto");const {privateKey}=c.generateKeyPairSync("ec"
 
 Changing the keys means every phone has to turn notifications off and on again.
 
-Bindings: `ASSETS` (static files) and `FTH_KV` (created automatically on the
-first deploy). Everything fits the Workers Free plan: 10 ms CPU per request
+Bindings: `ASSETS` (static files) and `FTH_KV` (created on the first deploy,
+id pinned in `wrangler.jsonc`). Everything fits the Workers Free plan: 10 ms CPU per request
 or cron run, 5 cron triggers per account, and KV free limits.
 
 ## Tests

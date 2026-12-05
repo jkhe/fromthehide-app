@@ -11,6 +11,14 @@ export function registerViews() {
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
   });
+  /* Overlays stop above the bottom menu, so the menu always works. */
+  const nav = document.querySelector(".bottom-nav");
+  const setNavHeight = () => {
+    if (nav) document.documentElement.style.setProperty("--nav-h", nav.offsetHeight + "px");
+  };
+  setNavHeight();
+  window.addEventListener("resize", setNavHeight);
+  window.addEventListener("orientationchange", setNavHeight);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && currentView === "look") ensureWakeLockForLook();
   });
@@ -20,7 +28,20 @@ export function getCurrentView() {
   return currentView;
 }
 
+/* Close every open overlay through its own close control, so each one tidies up as usual. */
+export function closeAllOverlays() {
+  document.querySelectorAll(".sheet.active").forEach((sheet) => {
+    const btn = sheet.querySelector(".sheet-close");
+    if (btn) btn.click();
+    sheet.classList.remove("active");
+  });
+  const lensDone = document.querySelector(".lens-overlay.active #lens-overlay-done-btn");
+  if (lensDone) lensDone.click();
+  document.querySelectorAll(".swatch-full.active, .lens-overlay.active").forEach((el) => el.classList.remove("active"));
+}
+
 export function switchView(key) {
+  closeAllOverlays();
   document.querySelectorAll(".nav-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.view === key);
   });

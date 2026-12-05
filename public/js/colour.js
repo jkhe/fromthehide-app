@@ -56,6 +56,7 @@ export function openFullSwatch(name, hex) {
   const textColour = labelColour(hex);
   swatchFull.name.style.color = textColour;
   swatchFull.hex.style.color = textColour;
+  document.getElementById("swatch-full-hint").style.color = textColour;
   swatchFull.name.textContent = name;
   swatchFull.hex.textContent = hex.toUpperCase();
   swatchFull.el.classList.add("active");

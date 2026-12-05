@@ -174,6 +174,7 @@ python3 -m http.server 8732 --directory legacy &
 node tests/e2e.mjs http://127.0.0.1:8731 webkit
 node tests/e2e.mjs http://127.0.0.1:8731 chromium
 node tests/e2e-sw.mjs
+node tests/e2e-mobile.mjs http://127.0.0.1:8731
 node tests/e2e-legacy.mjs http://127.0.0.1:8732 http://127.0.0.1:8731
 ```
 

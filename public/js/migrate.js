@@ -35,7 +35,10 @@ export const KEYS = {
   hides: "fth-hides",
   decksEnabled: "fth-decks-enabled",
   push: "fth-push",
-  lastBackup: "fth-last-backup"
+  lastBackup: "fth-last-backup",
+  retired: "fth-prompts-retired",
+  notFit: "fth-pairs-notfit",
+  review: "fth-review"
 };
 
 function parse(raw, fallback) {

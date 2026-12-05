@@ -205,6 +205,48 @@ body {
   color: #bbb;
 }
 
+.look-more-btn {
+  margin-left: auto;
+  color: #555;
+  letter-spacing: 2px;
+  padding: 8px 4px 8px 12px;
+}
+
+.look-more[hidden] {
+  display: none;
+}
+
+.look-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #1e1e1e;
+}
+
+.look-more-item {
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: lowercase;
+  color: #999;
+  padding: 8px 6px 8px 0;
+}
+
+.look-more-item:active {
+  color: #eee;
+}
+
+.look-note {
+  margin-top: 10px;
+  min-height: 14px;
+  font-size: 11px;
+  color: #777;
+}
+
 /* --- "Just walk today" mode --- */
 .look-justwalk-text {
   font-size: 18px;
@@ -1653,4 +1695,27 @@ input, textarea {
 
 .notif-window {
   margin-top: 0;
+}
+
+.curation-block {
+  margin-top: 22px;
+}
+
+.curation-title {
+  margin-bottom: 4px;
+}
+
+.curation-row {
+  align-items: flex-start;
+}
+
+.curation-text {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ccc;
+}
+
+.curation-text-second {
+  color: #999;
+  margin-top: 4px;
 }

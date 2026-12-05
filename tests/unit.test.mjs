@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { v0Fixture } from "./fixtures-v0.mjs";
 import { migrateMap, KEYS, SNAPSHOT_KEY, SCHEMA_KEY, migrateLocalStorage } from "../public/js/migrate.js";
-import { textToIdMap, drawPair, buildPools, applyFeedback, weightFor, getContainerPool } from "../public/js/engine.js";
+import { textToIdMap, drawPair, buildPools, applyFeedback, weightFor, getContainerPool, makeExclusions, attentionCandidates } from "../public/js/engine.js";
 import { mergeMaps, prepareImport, buildBackup, summarise, applyReplace, applyMerge, PRE_IMPORT_SNAPSHOT_KEY } from "../public/js/backup.js";
 import { lightnessL, greyOf, shiftLightness, hexToLab, labToHex, SHIMMER_L_THRESHOLD, advanceStatement } from "../public/js/colour-math.js";
 import { SEED_HIDES } from "../public/js/data.js";
@@ -269,4 +269,71 @@ test("v2 -> v3 keeps on/off, min, max and kinds, applies the new windows, snapsh
   assert.equal(plain[SCHEMA_KEY], "3");
   assert.equal(plain["fth-pre-v3-snapshot"], undefined);
   assert.equal(plain[KEYS.push], undefined);
+});
+
+/* ---------- RETIRE and DOESN'T FIT ---------- */
+
+const allPaces = { activePaces: { reactive: true, slow: true }, selectedLensCount: 2 };
+
+test("engine: retired prompts are never drawn", () => {
+  const pools = buildPools([core], ["core"]);
+  const c = core.containers[0], a = core.attentions.find((x) => x.axis === c.axis);
+  const ex = makeExclusions([c.id, a.id], []);
+  for (let i = 0; i < 3000; i++) {
+    const p = drawPair(pools, Object.assign({ exclusions: ex }, allPaces));
+    assert.notEqual(p.container.id, c.id);
+    assert.notEqual(p.attention.id, a.id);
+  }
+});
+
+test("engine: a DOESN'T FIT pair is never drawn together; both still appear with others", () => {
+  const pools = buildPools([core], ["core"]);
+  const c = core.containers.find((x) => x.axis === "rhythm");
+  const axisAtts = core.attentions.filter((x) => x.axis === c.axis);
+  const bad = axisAtts[0];
+  const ex = makeExclusions([], [[c.id, bad.id]]);
+  let sawC = 0, sawBad = 0;
+  for (let i = 0; i < 6000; i++) {
+    const p = drawPair(pools, Object.assign({ exclusions: ex }, allPaces));
+    if (p.container.id === c.id) { sawC++; assert.notEqual(p.attention.id, bad.id); }
+    if (p.attention.id === bad.id) sawBad++;
+  }
+  assert.ok(sawC > 0 && sawBad > 0);
+});
+
+test("engine: never runs out", () => {
+  const pools = buildPools([core], ["core"]);
+  const c = core.containers.find((x) => x.axis === "seeing");
+  const axisAtts = core.attentions.filter((x) => x.axis === c.axis);
+  // every same-axis attention doesn't fit: another axis, never a marked pair
+  let ex = makeExclusions([], axisAtts.map((a) => [c.id, a.id]));
+  let cands = attentionCandidates(pools, c, ex);
+  assert.ok(cands.length > 0);
+  cands.forEach((a) => assert.notEqual(a.axis, c.axis));
+  // and every other attention retired too: back to the same axis, not retired
+  ex = makeExclusions(core.attentions.filter((a) => a.axis !== c.axis).map((a) => a.id), axisAtts.map((a) => [c.id, a.id]));
+  cands = attentionCandidates(pools, c, ex);
+  assert.deepEqual(cands.map((a) => a.id), axisAtts.map((a) => a.id));
+  // everything retired: still draws something
+  ex = makeExclusions(core.containers.concat(core.attentions, core.lensContainers).map((p) => p.id), []);
+  const p = drawPair(pools, Object.assign({ exclusions: ex }, allPaces));
+  assert.ok(p && p.container && p.attention);
+});
+
+test("engine: with nothing excluded, draws are identical to before", () => {
+  const pools = buildPools([core], ["core"]);
+  const seq = (opts) => { let x = 42; const rand = () => { x = (x * 16807) % 2147483647; return x / 2147483647; };
+    const rc = [], ra = [], out = [];
+    for (let i = 0; i < 200; i++) { const p = drawPair(pools, Object.assign({ rand, recentC: rc, recentA: ra }, allPaces, opts)); out.push(p.container.id + p.attention.id); }
+    return out.join(","); };
+  assert.equal(seq({}), seq({ exclusions: makeExclusions([], []) }));
+});
+
+test("backup: retired and DOESN'T FIT lists merge without duplicates", () => {
+  const local = { [SCHEMA_KEY]: "3", [KEYS.retired]: JSON.stringify([{ id: "core-c001", at: 1 }]), [KEYS.notFit]: JSON.stringify([{ c: "core-c002", a: "core-a001", at: 1 }]) };
+  const imported = { [SCHEMA_KEY]: "3", [KEYS.retired]: JSON.stringify([{ id: "core-c001", at: 2 }, { id: "core-a005", at: 2 }]), [KEYS.notFit]: JSON.stringify([{ c: "core-c002", a: "core-a001", at: 2 }, { c: "core-c003", a: "core-a002", at: 2 }]) };
+  const out = mergeMaps(local, imported);
+  assert.deepEqual(JSON.parse(out[KEYS.retired]).map((r) => r.id), ["core-c001", "core-a005"]);
+  assert.equal(JSON.parse(out[KEYS.notFit]).length, 2);
+  assert.equal(summarise(out).retired, 2);
 });

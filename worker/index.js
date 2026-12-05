@@ -9,7 +9,7 @@
    Bindings (wrangler.jsonc): ASSETS (static assets), FTH_KV (KV namespace).
    Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY. Optional var: VAPID_SUBJECT. */
 
-import { buildPools, drawPair } from "../public/js/engine.js";
+import { buildPools, drawPair, makeExclusions } from "../public/js/engine.js";
 import { ALL_SHADES } from "../public/js/data.js";
 import { temperatureStatement, brightnessStatement } from "../public/js/colour-math.js";
 import { DEFAULT_RANDOM } from "../public/js/notify-settings.js";
@@ -88,7 +88,15 @@ export function cleanSettings(s) {
     ? { enabled: !!h.enabled, from: h.from, until: h.until }
     : { enabled: false, from: null, until: null };
 
+  const ex = (s && s.exclude) || {};
+  const idOk = (x) => typeof x === "string" && x.length <= 40;
+  const exclude = {
+    retired: Array.isArray(ex.retired) ? ex.retired.filter(idOk).slice(0, 1000) : [],
+    notFit: Array.isArray(ex.notFit) ? ex.notFit.filter((p) => Array.isArray(p) && p.length === 2 && idOk(p[0]) && idOk(p[1])).slice(0, 1000) : []
+  };
+
   return {
+    exclude: exclude,
     weekly: { enabled: weekly.enabled !== false, day: day, time: time },
     random: {
       enabled: r.enabled === undefined ? DEFAULT_RANDOM.enabled : !!r.enabled,
@@ -162,17 +170,20 @@ async function loadDecks(env, ids) {
   return decks.filter(Boolean);
 }
 
-async function drawPromptPair(env, deckIds) {
-  const decks = await loadDecks(env, deckIds);
+async function drawPromptPair(env, settings) {
+  const decks = await loadDecks(env, settings.decks);
   const pools = buildPools(decks, decks.map((d) => d.id));
-  /* No lens selection or scores server-side: every pace, plain axis matching. */
-  return drawPair(pools, { activePaces: { reactive: true, slow: true }, selectedLensCount: 0, scores: {} });
+  /* No lens selection or scores server-side: every pace, plain axis matching,
+     leaving out what the phone has retired or marked DOESN'T FIT. */
+  const ex = settings.exclude || {};
+  return drawPair(pools, { activePaces: { reactive: true, slow: true }, selectedLensCount: 0, scores: {},
+    exclusions: makeExclusions(ex.retired, ex.notFit) });
 }
 
 /* ---------- notification content ---------- */
 
 async function promptPairPayload(env, record, tag) {
-  const pair = await drawPromptPair(env, record.settings.decks);
+  const pair = await drawPromptPair(env, record.settings);
   if (!pair) return null;
   return {
     title: "from.the.hide",

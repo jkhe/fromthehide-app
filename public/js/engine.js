@@ -5,6 +5,9 @@
      or nothing matches), also weighted
    - weight = 1 + score clamped to [-0.8, 5]; kept it +1; skip -0.5, floor -2
    - five-item no-repeat cooldown per list (session only)
+   - RETIRED prompts are never drawn; a DOESN'T FIT container + attention
+     pair is never drawn together. Neither ever leaves the engine with
+     nothing to draw (see attentionCandidates).
    Pure functions: used by the app and by the notification worker. */
 
 export const RECENT_COOLDOWN_SIZE = 5;
@@ -50,6 +53,44 @@ export function buildPools(decks, enabledIds) {
   return pools;
 }
 
+export function pairKey(containerId, attentionId) {
+  return containerId + "|" + attentionId;
+}
+
+/* { retired: { id: true }, notFit: { "c|a": true } } from stored lists. */
+export function makeExclusions(retiredIds, notFitPairs) {
+  const ex = { retired: {}, notFit: {} };
+  (retiredIds || []).forEach((id) => { if (typeof id === "string") ex.retired[id] = true; });
+  (notFitPairs || []).forEach((p) => {
+    if (Array.isArray(p) && typeof p[0] === "string" && typeof p[1] === "string") ex.notFit[pairKey(p[0], p[1])] = true;
+  });
+  return ex;
+}
+
+/* Attentions that may go with this container, in order of preference:
+   1. same axis, not retired, and the pair not marked DOESN'T FIT
+   2. any axis, not retired, not DOESN'T FIT
+   3. same axis, not retired
+   4. any attention that isn't retired
+   5. any attention at all
+   so a pair marked DOESN'T FIT only comes back if nothing else is left. */
+export function attentionCandidates(pools, containerItem, ex) {
+  const retired = (ex && ex.retired) || {};
+  const notFit = (ex && ex.notFit) || {};
+  const live = pools.attentions.filter((a) => !retired[a.id]);
+  const fits = (a) => !notFit[pairKey(containerItem.id, a.id)];
+  const sameAxis = (list) => containerItem.axis ? list.filter((a) => a.axis === containerItem.axis) : list;
+  const tiers = [
+    sameAxis(live).filter(fits),
+    live.filter(fits),
+    sameAxis(live),
+    live,
+    pools.attentions
+  ];
+  for (const t of tiers) if (t.length) return t;
+  return [];
+}
+
 /* activePaces: { reactive: true, slow: true } from today's lenses.
    selectedLensCount: number of lenses out today. */
 export function getContainerPool(pools, activePaces, selectedLensCount) {
@@ -78,12 +119,16 @@ export function attentionPoolFor(pools, containerItem) {
    recentC / recentA are mutated (cooldown). */
 export function drawPair(pools, opts) {
   const o = opts || {};
-  const pool = getContainerPool(pools, o.activePaces || {}, o.selectedLensCount || 0);
-  if (pool.length === 0 || pools.attentions.length === 0) return null;
+  const ex = o.exclusions || { retired: {}, notFit: {} };
+  const all = getContainerPool(pools, o.activePaces || {}, o.selectedLensCount || 0);
+  if (all.length === 0 || pools.attentions.length === 0) return null;
+  /* retired containers are left out unless that would leave nothing */
+  const live = all.filter((c) => !ex.retired[c.id]);
+  const pool = live.length ? live : all;
   const recentC = o.recentC || [];
   const recentA = o.recentA || [];
   const containerItem = weightedRandomPick(applyCooldown(pool, recentC), o.scores, o.rand);
-  const attentionItem = weightedRandomPick(applyCooldown(attentionPoolFor(pools, containerItem), recentA), o.scores, o.rand);
+  const attentionItem = weightedRandomPick(applyCooldown(attentionCandidates(pools, containerItem, ex), recentA), o.scores, o.rand);
   pushRecent(recentC, containerItem.id);
   pushRecent(recentA, attentionItem.id);
   return { container: containerItem, attention: attentionItem };

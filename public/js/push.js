@@ -6,6 +6,7 @@
 import { KEYS, getJSON, setJSON } from "./store.js";
 import { enabledDeckIds } from "./decks.js";
 import { DEFAULT_RANDOM, copyRandom } from "./notify-settings.js";
+import { exclusionLists } from "./curation.js";
 
 export { DEFAULT_RANDOM };
 
@@ -77,7 +78,7 @@ async function api(path, body) {
 }
 
 function serverSettings(state) {
-  return { weekly: weeklySettings(state), random: randomSettings(state), decks: enabledDeckIds() };
+  return { weekly: weeklySettings(state), random: randomSettings(state), decks: enabledDeckIds(), exclude: exclusionLists() };
 }
 
 function withTimeout(promise, ms, message) {
@@ -169,7 +170,7 @@ export async function saveNotifSettings(patch) {
   return state;
 }
 
-/* Called when decks change, so notifications draw from the same decks. */
+/* Called when decks, retired prompts or DOESN'T FIT pairs change, so notifications draw from the same decks. */
 export function syncDecks() {
   const state = getPushState();
   if (!state.enabled || !state.endpoint) return;

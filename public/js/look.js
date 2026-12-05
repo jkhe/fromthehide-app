@@ -7,6 +7,7 @@ import { getPools, getDecks } from "./decks.js";
 import { getLenses, loadSelectedLensIds, saveSelectedLensIds, activePaces } from "./lenses.js";
 import { getLogEntries, saveLogEntries, addLogEntry, entryShadeLabel } from "./log.js";
 import { ensureWakeLockForLook } from "./nav.js";
+import { retire, markNotFit, exclusions } from "./curation.js";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -102,7 +103,14 @@ function renderPair(container, attention) {
     '<div class="look-feedback-row">' +
     '<button class="look-feedback-btn" id="feedback-keep-btn">kept it</button>' +
     '<button class="look-feedback-btn" id="feedback-skip-btn">skip</button>' +
-    '</div>';
+    '<button class="look-feedback-btn look-more-btn" id="look-more-btn" aria-label="More" aria-expanded="false">&middot;&middot;&middot;</button>' +
+    '</div>' +
+    '<div class="look-more" id="look-more" hidden>' +
+    '<button class="look-more-item" data-curate="retire-container">retire container</button>' +
+    '<button class="look-more-item" data-curate="retire-attention">retire attention</button>' +
+    '<button class="look-more-item" data-curate="not-fit">doesn\'t fit</button>' +
+    '</div>' +
+    '<div class="look-note" id="look-note"></div>';
 
   renderShadeLinkedText(document.getElementById("look-container-text"), container.text);
   renderShadeLinkedText(document.getElementById("look-attention-text"), attention.text);
@@ -119,6 +127,7 @@ export function renderWheelPair() {
     activePaces: activePaces(),
     selectedLensCount: loadSelectedLensIds().length,
     scores: loadScores(),
+    exclusions: exclusions(),
     recentC: recentContainerIds,
     recentA: recentAttentionIds
   });
@@ -244,6 +253,30 @@ export function initLook(opts) {
     if (shadeTarget) {
       const shade = SHADE_BY_NAME[shadeTarget.dataset.shade];
       if (shade) goToShade(shade.name, shade.hex);
+      return;
+    }
+    if (e.target.id === "look-more-btn") {
+      const menu = document.getElementById("look-more");
+      menu.hidden = !menu.hidden;
+      e.target.setAttribute("aria-expanded", menu.hidden ? "false" : "true");
+      return;
+    }
+    const curate = e.target.dataset ? e.target.dataset.curate : null;
+    if (curate && currentContainerId && currentAttentionId) {
+      let note = "";
+      if (curate === "retire-container") {
+        retire(currentContainerId);
+        note = "Container retired.";
+      } else if (curate === "retire-attention") {
+        retire(currentAttentionId);
+        note = "Attention retired.";
+      } else if (curate === "not-fit") {
+        markNotFit(currentContainerId, currentAttentionId);
+        note = "That pair won't come up again.";
+      }
+      renderWheelPair();
+      const noteEl = document.getElementById("look-note");
+      if (noteEl) noteEl.textContent = note + " Undo in Settings > Decks.";
       return;
     }
     if (e.target.id === "feedback-keep-btn" || e.target.id === "feedback-skip-btn") {

@@ -4,7 +4,8 @@ import { KEYS, getRaw, setRaw, allFthKeys, formatShortDate, on } from "./store.j
 import { getLenses, saveLenses, defaultPace, newLensId } from "./lenses.js";
 import { lensMeta } from "./lens.js";
 import { getDecks, enabledDeckIds, setDeckEnabled } from "./decks.js";
-import { textToIdMap } from "./engine.js";
+import { textToIdMap, findPrompt } from "./engine.js";
+import { getRetired, getNotFit, restoreRetired, restoreNotFit } from "./curation.js";
 import { exportToFile, prepareImport, applyMerge, applyReplace } from "./backup.js";
 import {
   DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
@@ -196,6 +197,57 @@ function renderDecks() {
   if (enabled.length === 0) {
     listEl.appendChild(el("div", "status-line", "No decks on: LOOK has nothing to draw from."));
   }
+  renderCuration(listEl);
+}
+
+function promptKind(id) {
+  if (/-c\d+$/.test(id)) return "container";
+  if (/-a\d+$/.test(id)) return "attention";
+  if (/-l\d+$/.test(id)) return "lens container";
+  return "prompt";
+}
+
+/* RETIRED and DOESN'T FIT, each with RESTORE. */
+function renderCuration(listEl) {
+  const decks = getDecks();
+  const textOf = (id) => { const p = findPrompt(decks, id); return p ? p.text : id; };
+
+  const retired = getRetired().slice().reverse();
+  const rBox = el("div", "curation-block");
+  rBox.appendChild(el("div", "field-label curation-title", "retired (" + retired.length + ")"));
+  if (!retired.length) rBox.appendChild(el("div", "settings-note", "None. Retire a prompt from LOOK with the ··· button."));
+  retired.forEach((r) => {
+    const row = el("div", "settings-row curation-row");
+    const main = el("div", "settings-row-main");
+    main.appendChild(el("div", "curation-text", textOf(r.id)));
+    main.appendChild(el("div", "settings-row-meta", promptKind(r.id) + " · " + formatShortDate(r.at)));
+    row.appendChild(main);
+    const btn = el("button", "locations-link-btn", "restore");
+    btn.setAttribute("aria-label", "Restore " + textOf(r.id));
+    btn.addEventListener("click", () => { restoreRetired(r.id); renderDecks(); });
+    row.appendChild(btn);
+    rBox.appendChild(row);
+  });
+  listEl.appendChild(rBox);
+
+  const notFit = getNotFit().slice().reverse();
+  const nBox = el("div", "curation-block");
+  nBox.appendChild(el("div", "field-label curation-title", "doesn't fit (" + notFit.length + ")"));
+  if (!notFit.length) nBox.appendChild(el("div", "settings-note", "None. Mark a pair from LOOK with the ··· button."));
+  notFit.forEach((p) => {
+    const row = el("div", "settings-row curation-row");
+    const main = el("div", "settings-row-main");
+    main.appendChild(el("div", "curation-text", textOf(p.c)));
+    main.appendChild(el("div", "curation-text curation-text-second", textOf(p.a)));
+    main.appendChild(el("div", "settings-row-meta", formatShortDate(p.at)));
+    row.appendChild(main);
+    const btn = el("button", "locations-link-btn", "restore");
+    btn.setAttribute("aria-label", "Restore pair " + textOf(p.c));
+    btn.addEventListener("click", () => { restoreNotFit(p.c, p.a); renderDecks(); });
+    row.appendChild(btn);
+    nBox.appendChild(row);
+  });
+  listEl.appendChild(nBox);
 }
 
 /* ---------- NOTIFICATIONS ---------- */
@@ -490,6 +542,7 @@ function showImportSummary(prepared) {
     plural(c.customLocations, "of your own locations", "of your own locations") + ", " + c.removedLocations + " removed from the list",
     plural(c.sessions, "location session", "location sessions") + " across " + plural(c.sessionPlaces, "place", "places"),
     plural(c.hides, "hide", "hides"),
+    plural(c.retired, "retired prompt", "retired prompts") + ", " + plural(c.notFit, "doesn't-fit pair", "doesn't-fit pairs"),
     plural(c.timesOut, "time out", "times out")
   ].forEach((t) => ul.appendChild(el("li", "", t)));
   box.appendChild(ul);
@@ -582,6 +635,7 @@ export function initSettings(version) {
   document.getElementById("settings-close").addEventListener("click", () => closeSheet(sheet));
   document.getElementById("lens-add-btn").addEventListener("click", () => openLensEditor(null));
   document.getElementById("settings-version").textContent = "from.the.hide · version " + version;
+  on("curation-changed", syncDecks);
   wireBackup();
   on("lenses-changed", renderLensList);
 }

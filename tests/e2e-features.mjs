@@ -118,6 +118,77 @@ const oldPush = {
   await ctx.close();
 }
 
+/* ---------- 3. RETIRE and DOESN'T FIT on LOOK ---------- */
+{
+  const { ctx, page, errors } = await freshPage({});
+  const ids = () => page.evaluate(() => ({ r: JSON.parse(localStorage.getItem("fth-prompts-retired") || "[]"), n: JSON.parse(localStorage.getItem("fth-pairs-notfit") || "[]") }));
+  const textOf = (id) => [].concat(core.containers, core.attentions, core.lensContainers).find((p) => p.id === id).text;
+  const current = () => page.evaluate(() => ({ c: document.getElementById("look-container-text").innerText, a: document.getElementById("look-attention-text").innerText }));
+
+  await step("look: the ··· menu is closed until tapped; KEPT IT and SKIP stay", async () => {
+    assert.equal(await page.locator("#look-more").isVisible(), false);
+    assert.equal(await page.locator("#feedback-keep-btn").isVisible(), true);
+    assert.equal(await page.locator("#feedback-skip-btn").isVisible(), true);
+    await page.locator("#look-more-btn").tap();
+    assert.equal(await page.locator("#look-more").isVisible(), true);
+    assert.deepEqual(await page.locator("#look-more .look-more-item").allInnerTexts(), ["retire container", "retire attention", "doesn't fit"].map((t) => t));
+  });
+
+  await step("look: RETIRE CONTAINER stores the id and draws a new pair", async () => {
+    const before = await current();
+    await page.locator('[data-curate="retire-container"]').tap();
+    const { r } = await ids();
+    assert.equal(r.length, 1);
+    assert.equal(textOf(r[0].id), before.c);
+    assert.notEqual((await current()).c, before.c);
+    assert.match(await page.locator("#look-note").innerText(), /Container retired/);
+  });
+
+  await step("look: RETIRE ATTENTION and DOESN'T FIT", async () => {
+    let before = await current();
+    await page.locator("#look-more-btn").tap();
+    await page.locator('[data-curate="retire-attention"]').tap();
+    let { r } = await ids();
+    assert.equal(r.length, 2);
+    assert.equal(textOf(r[1].id), before.a);
+    before = await current();
+    await page.locator("#look-more-btn").tap();
+    await page.locator('[data-curate="not-fit"]').tap();
+    const { n } = await ids();
+    assert.equal(n.length, 1);
+    assert.equal(textOf(n[0].c), before.c);
+    assert.equal(textOf(n[0].a), before.a);
+  });
+
+  await step("look: retired prompts don't come back over many draws", async () => {
+    const { r } = await ids();
+    const banned = r.map((x) => textOf(x.id));
+    for (let i = 0; i < 120; i++) {
+      await page.click("#look-next-btn");
+      const p = await current();
+      assert.ok(banned.indexOf(p.c) === -1 && banned.indexOf(p.a) === -1, "retired prompt drawn");
+    }
+  });
+
+  await step("settings: RETIRED and DOESN'T FIT lists, RESTORE puts them back", async () => {
+    await page.click("#settings-btn");
+    await page.waitForSelector("#settings.active");
+    const text = await page.locator("#settings-decks").innerText();
+    assert.match(text, /retired \(2\)/i);
+    assert.match(text, /doesn't fit \(1\)/i);
+    await page.locator("#settings-decks .curation-block").nth(0).locator("button", { hasText: /restore/i }).first().tap();
+    await page.locator("#settings-decks .curation-block").nth(1).locator("button", { hasText: /restore/i }).first().tap();
+    const { r, n } = await ids();
+    assert.equal(r.length, 1);
+    assert.equal(n.length, 0);
+    assert.match(await page.locator("#settings-decks").innerText(), /retired \(1\)/i);
+    await page.click("#settings-close");
+  });
+
+  await step("look: no page errors", async () => assert.deepEqual(errors, []));
+  await ctx.close();
+}
+
 await browser.close();
 console.log(failed ? failed + " failed" : "all passed");
 process.exit(failed ? 1 : 0);

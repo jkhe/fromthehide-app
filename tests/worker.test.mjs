@@ -328,3 +328,21 @@ test("random payload: a colour pairing names two real shades with their statemen
   assert.ok(pair.c && pair.a);
 });
 
+
+test("notifications leave out what the phone retired or marked DOESN'T FIT", async () => {
+  const env = memEnv();
+  const core = JSON.parse(fs.readFileSync(new URL("../public/decks/core.json", import.meta.url), "utf8"));
+  const retired = core.containers.filter((c) => c.axis !== "work").map((c) => c.id); // only "work" containers left
+  const work = core.containers.filter((c) => c.axis === "work");
+  const notFit = work.map((c) => [c.id, core.attentions.find((a) => a.axis === "work").id]);
+  const settings = cleanSettings({ decks: ["core"], random: { kinds: ["pair"] }, exclude: { retired, notFit } });
+  assert.equal(settings.exclude.retired.length, retired.length);
+  const banned = new Set(notFit.map((p) => p.join("|")));
+  for (let i = 0; i < 200; i++) {
+    const p = await randomPayload(env, { settings }, "random");
+    assert.ok(retired.indexOf(p.c) === -1, "retired container sent");
+    assert.ok(!banned.has(p.c + "|" + p.a), "doesn't-fit pair sent");
+  }
+  assert.deepEqual(cleanSettings({ exclude: { retired: [1, "x".repeat(99), "core-c001"], notFit: [["a"], ["core-c001", "core-a001"]] } }).exclude,
+    { retired: ["core-c001"], notFit: [["core-c001", "core-a001"]] });
+});

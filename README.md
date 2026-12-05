@@ -29,6 +29,8 @@ public/                  the app (served as static files)
     settings.js          SETTINGS: lenses, decks, notifications, backup
     backup.js            export / import (merge or replace)
     push.js              Web Push, client side
+    notify-settings.js   notification defaults and summary (shared with the server)
+    curation.js          RETIRE and DOESN'T FIT (stored by prompt id)
     data.js              shades, location lists, seed lenses and hides
   decks/index.json       which decks exist
   decks/core.json        every original prompt, verbatim, with stable ids
@@ -68,6 +70,8 @@ windows) copies `fth-push` to `fth-pre-v3-snapshot` first. Import does the same 
 | `fth-location-sessions` | `{ locationId: [{ id, date, minutes, notes, instinctive, considered, createdAt }] }` |
 | `fth-hides` | `[{ name, note, timestamp, locationId? }]` |
 | `fth-decks-enabled` | deck ids switched on |
+| `fth-prompts-retired` | `[{ id, at }]` prompts never drawn again (LOOK > ··· > RETIRE) |
+| `fth-pairs-notfit` | `[{ c, a, at }]` container + attention pairs never drawn together (DOESN'T FIT) |
 | `fth-push`, `fth-last-backup` | this device only; never taken from a backup |
 
 **Backups.** Settings > Backup > EXPORT writes `from-the-hide-backup-YYYY-MM-DD.json`
@@ -94,6 +98,11 @@ IMPORT shows counts, then asks MERGE or REPLACE. Old-app backups are migrated as
 - An attention is drawn from the same `axis` as its container.
 - `pace`: `any` always; `reactive`/`slow` only when a lens with that pace is out today.
 - Lens containers join the pool when two or more lenses are out.
+- RETIRED prompts and DOESN'T FIT pairs are left out of LOOK and of notifications
+  (the phone sends its lists to the server with its settings). Deck files are
+  never edited. If a container has no fitting attention left, the engine falls
+  back to another axis, then to a same-axis pair marked DOESN'T FIT, then to any
+  attention, so it never runs out.
 - To add a deck: add the file, list it in `decks/index.json`, and add it to
   `ASSETS` in `sw.js` so it works offline.
 

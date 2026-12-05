@@ -100,6 +100,8 @@ export function summarise(map) {
     sessions: sessionTotal,
     sessionPlaces: sessionPlaces,
     hides: Array.isArray(hides) ? hides.length : 0,
+    retired: (() => { const r = parse(map[KEYS.retired], []); return Array.isArray(r) ? r.length : 0; })(),
+    notFit: (() => { const r = parse(map[KEYS.notFit], []); return Array.isArray(r) ? r.length : 0; })(),
     timesOut: parseInt(map[KEYS.sessionCount], 10) || 0
   };
 }
@@ -153,6 +155,12 @@ export function mergeMaps(local, imported) {
     .filter((h) => !(h && isPristineSeed(h) && importedNames[hideKey(h)]));
   out[KEYS.hides] = JSON.stringify(unionBy(localHides, importedHides, hideKey));
   out[KEYS.decksEnabled] = JSON.stringify(unionBy(L(KEYS.decksEnabled, []), I(KEYS.decksEnabled, []), (x) => x));
+  if (local[KEYS.retired] !== undefined || imported[KEYS.retired] !== undefined) {
+    out[KEYS.retired] = JSON.stringify(unionBy(L(KEYS.retired, []), I(KEYS.retired, []), (r) => (r && r.id) || ""));
+  }
+  if (local[KEYS.notFit] !== undefined || imported[KEYS.notFit] !== undefined) {
+    out[KEYS.notFit] = JSON.stringify(unionBy(L(KEYS.notFit, []), I(KEYS.notFit, []), (p) => (p && p.c + "|" + p.a) || ""));
+  }
 
   const ls = L(KEYS.locationSessions, {});
   const is = I(KEYS.locationSessions, {});

@@ -1,0 +1,25 @@
+// Cloudflare Workers: static app from public/, API + weekly reminder from worker/.
+// Deployed by Cloudflare's Git integration on every push to main.
+{
+  "name": "from-the-hide-app",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  },
+  // KV namespace for push subscriptions and notification settings.
+  "kv_namespaces": [
+    { "binding": "FTH_KV", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  ],
+  // Every 5 minutes; the worker checks London time itself (BST/GMT safe).
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "routes": [
+    { "pattern": "app.fromthehide.uk", "custom_domain": true }
+  ],
+  "vars": { "VAPID_SUBJECT": "https://app.fromthehide.uk" },
+  "observability": { "enabled": true }
+  // Secrets (never in this file): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY
+}

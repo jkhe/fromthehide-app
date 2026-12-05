@@ -8,7 +8,7 @@ import { textToIdMap } from "./engine.js";
 import { exportToFile, prepareImport, applyMerge, applyReplace } from "./backup.js";
 import {
   DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
-  getPushState, enablePush, saveNotifSettings, sendTest, disablePush, syncDecks
+  getPushState, enablePush, pushDiagnostics, saveNotifSettings, sendTest, disablePush, syncDecks
 } from "./push.js";
 import { openSheet, closeSheet } from "./nav.js";
 
@@ -199,8 +199,13 @@ function renderDecks() {
 
 /* ---------- NOTIFICATIONS ---------- */
 function renderNotifications(message) {
-  const box = document.getElementById("settings-notifications");
-  box.innerHTML = "";
+  const outer = document.getElementById("settings-notifications");
+  outer.innerHTML = "";
+  const box = el("div", "", "");
+  const diag = el("div", "settings-note notif-diag", "");
+  outer.appendChild(box);
+  outer.appendChild(diag);
+  pushDiagnostics().then((t) => { diag.textContent = t; }).catch(() => {});
 
   if (isIOS() && !isStandalone()) {
     box.appendChild(el("div", "settings-note", "Notifications need from.the.hide added to your Home Screen first (Share, then Add to Home Screen), and opened from there."));
@@ -225,7 +230,7 @@ function renderNotifications(message) {
       btn.disabled = true;
       status.textContent = "Asking…";
       try {
-        await enablePush();
+        await enablePush((t) => { status.textContent = t; });
         renderNotifications("On. Try SEND TEST.");
       } catch (e) {
         btn.disabled = false;

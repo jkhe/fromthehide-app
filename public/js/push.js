@@ -75,28 +75,79 @@ function serverSettings(state) {
   return { weekly: weeklySettings(state), random: randomSettings(state), decks: enabledDeckIds() };
 }
 
-/* Must be called from a tap (iOS only shows the prompt after a user gesture). */
-export async function enablePush() {
+function withTimeout(promise, ms, message) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(message)), ms))
+  ]);
+}
+
+/* What the phone reports, shown under Notifications so a failure can be read off the screen. */
+export async function pushDiagnostics() {
+  const ios = (navigator.userAgent.match(/OS (\d+)_(\d+)/) || []).slice(1).join(".");
+  let sw = "none";
+  try {
+    const reg = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    if (reg) sw = reg.active ? "active" : reg.installing ? "installing" : reg.waiting ? "waiting" : "registered";
+    if (reg && reg.pushManager) {
+      const sub = await reg.pushManager.getSubscription();
+      sw += sub ? ", subscribed" : ", not subscribed";
+    }
+  } catch (e) {
+    sw = "error: " + (e.message || e);
+  }
+  return [
+    "Home Screen app: " + (isStandalone() ? "yes" : "no"),
+    "iOS: " + (ios || "n/a"),
+    "push support: " + (isSupported() ? "yes" : "no"),
+    "permission: " + permission(),
+    "service worker: " + sw,
+    "app: " + location.host
+  ].join(" · ");
+}
+
+/* Must be called from a tap (iOS only shows the prompt after a user gesture).
+   onStep(text) reports progress. Every error says which step failed. */
+export async function enablePush(onStep) {
+  const step = onStep || function () {};
+  step("Step 1 of 4: asking iOS for permission…");
   const result = await Notification.requestPermission();
   if (result !== "granted") {
     throw new Error(result === "denied"
-      ? "Notifications are blocked. Allow them in iOS Settings > Notifications > from.the.hide."
-      : "Notifications were not allowed.");
+      ? "Step 1 failed: notifications are blocked. iPhone Settings > Notifications > from.the.hide > Allow Notifications."
+      : "Step 1 failed: permission wasn't given (" + result + "). Tap ENABLE again and choose Allow.");
   }
-  const reg = await navigator.serviceWorker.ready;
-  const keyData = await api("vapid-public-key");
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) {
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(keyData.key)
-    });
+  step("Step 2 of 4: waiting for the service worker…");
+  const reg = await withTimeout(navigator.serviceWorker.ready, 10000,
+    "Step 2 failed: the service worker isn't running. Close the app fully (swipe it away), open it again, and retry.");
+  step("Step 3 of 4: fetching the server key…");
+  let keyData;
+  try {
+    keyData = await withTimeout(api("vapid-public-key"), 10000, "timed out");
+  } catch (e) {
+    throw new Error("Step 3 failed: couldn't reach the server (" + e.message + "). Check the connection.");
+  }
+  step("Step 4 of 4: subscribing with Apple…");
+  let sub;
+  try {
+    sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await withTimeout(reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(keyData.key)
+      }), 20000, "timed out");
+    }
+  } catch (e) {
+    throw new Error("Step 4 failed: Apple's push service said: " + (e.name ? e.name + ": " : "") + (e.message || e));
   }
   const state = getPushState();
   state.enabled = true;
   state.endpoint = sub.endpoint;
-  state.weekly = state.weekly || Object.assign({}, DEFAULT_WEEKLY);
-  await api("subscribe", { subscription: sub.toJSON(), settings: serverSettings(state) });
+  try {
+    await api("subscribe", { subscription: sub.toJSON(), settings: serverSettings(state) });
+  } catch (e) {
+    throw new Error("Step 4 failed: the server didn't save the subscription (" + e.message + ").");
+  }
   savePushState(state);
   return state;
 }

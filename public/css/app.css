@@ -1613,3 +1613,10 @@ input, textarea {
   gap: 10px;
   margin-bottom: 12px;
 }
+
+.notif-diag {
+  margin-top: 16px;
+  font-size: 10px;
+  color: #666;
+  line-height: 1.6;
+}

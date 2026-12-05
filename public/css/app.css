@@ -1779,3 +1779,221 @@ input, textarea {
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* ---------- Photo import and positions ---------- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.photo-import {
+  padding: 14px 20px;
+  border-bottom: 1px solid #1a1a1a;
+}
+
+.photo-import-btn {
+  display: block;
+  text-align: center;
+  cursor: pointer;
+}
+
+.photo-import input:focus-visible + .photo-import-btn {
+  outline: 1px solid #777;
+  outline-offset: 2px;
+}
+
+.photo-import-hint {
+  font-size: 11px;
+  color: #888;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+.photo-import-panel:empty {
+  display: none;
+}
+
+.photo-import-panel {
+  margin-top: 12px;
+}
+
+.photo-card {
+  border: 1px solid #222;
+  border-radius: 3px;
+  padding: 12px;
+  margin-top: 12px;
+}
+
+.photo-card-top {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.photo-thumb {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 2px;
+  flex: 0 0 auto;
+  background: #111;
+}
+
+.photo-thumb-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  color: #666;
+}
+
+.photo-card-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.photo-card-when {
+  font-size: 12px;
+  color: #ccc;
+}
+
+.photo-card-where {
+  font-size: 12px;
+  color: #999;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.photo-no-gps {
+  color: #c9a46a;
+}
+
+.photo-actions {
+  margin-top: 10px;
+}
+
+.photo-buttons,
+.photo-attach-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.photo-attach-row .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.photo-buttons .log-add-btn,
+.photo-attach-row .log-add-btn {
+  flex: 0 0 auto;
+  padding: 11px 12px;
+}
+
+.photo-sessions {
+  margin-top: 16px;
+}
+
+.photo-session {
+  border-top: 1px solid #1a1a1a;
+  padding: 10px 0;
+}
+
+.photo-session-text {
+  font-size: 12px;
+  color: #ccc;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+
+.photo-import-done {
+  margin-top: 12px;
+}
+
+.place-pos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #999;
+}
+
+.place-pos-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.place-maps-link,
+.place-pos-clear {
+  font-size: 10px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #bbb;
+  background: none;
+  border: none;
+  font-family: inherit;
+  padding: 4px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.place-pos-clear {
+  color: #777;
+}
+
+.place-pos-edit {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.place-pos-edit .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.place-pos-edit .log-add-btn {
+  padding: 11px 12px;
+}
+
+.place-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.place-photos:empty {
+  display: none;
+}
+
+.place-photo {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 2px;
+  background: #111;
+}
+
+.location-place .place-photo {
+  width: 76px;
+  height: 76px;
+}
+
+.place-photos-more {
+  align-self: center;
+  font-size: 11px;
+  color: #888;
+}
+
+.photo-result:empty {
+  display: none;
+}

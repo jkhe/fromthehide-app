@@ -5,17 +5,124 @@ import {
 } from "./store.js";
 import { LOCAL_LOCATIONS, OCCASIONAL_SECTIONS } from "./data.js";
 import { wireSubnav, openSheet, closeSheet } from "./nav.js";
+import { photosFor, hideKey, locKey, appleMapsUrl, parseLatLon } from "./photos.js";
+import { initPhotoImport } from "./photo-import.js";
 
 let removedIds = [];
 let customLocations = [];
 let sessions = {};
 let hides = [];
+let geo = {};
 
 function loadAll() {
   removedIds = getArray(KEYS.locationsRemoved);
   customLocations = getArray(KEYS.locationsCustom);
   sessions = getObject(KEYS.locationSessions);
   hides = getArray(KEYS.hides);
+  geo = getObject(KEYS.locationGeo);
+}
+
+/* ---------- positions and photos (optional, from imported photos or typed) ---------- */
+function hasPos(p) {
+  return !!p && typeof p.lat === "number" && typeof p.lon === "number";
+}
+
+/* Position line: "51.46520, -0.03660  OPEN IN MAPS  clear", or "+ position". */
+function positionBlock(pos, name, onSet, onClear) {
+  const box = document.createElement("div");
+  box.className = "place-pos";
+  if (hasPos(pos)) {
+    const t = document.createElement("span");
+    t.className = "place-pos-text";
+    t.textContent = pos.lat.toFixed(5) + ", " + pos.lon.toFixed(5);
+    box.appendChild(t);
+    const a = document.createElement("a");
+    a.className = "place-maps-link";
+    a.href = appleMapsUrl(pos.lat, pos.lon, name);
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "open in Maps";
+    box.appendChild(a);
+    const clear = document.createElement("button");
+    clear.className = "place-pos-clear";
+    clear.textContent = "clear";
+    clear.setAttribute("aria-label", "Clear position of " + name);
+    clear.addEventListener("click", () => {
+      if (window.confirm("Clear the position of " + name + "? Its photos are kept.")) onClear();
+    });
+    box.appendChild(clear);
+    return box;
+  }
+  const add = document.createElement("button");
+  add.className = "hide-entry-loc";
+  add.textContent = "+ position";
+  add.addEventListener("click", () => {
+    const row = document.createElement("div");
+    row.className = "place-pos-edit";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "field";
+    input.placeholder = "51.4652, -0.0366";
+    input.setAttribute("aria-label", "Position of " + name);
+    input.setAttribute("inputmode", "decimal");
+    const set = document.createElement("button");
+    set.className = "log-add-btn";
+    set.textContent = "SET";
+    const msg = document.createElement("div");
+    msg.className = "status-line";
+    const go = () => {
+      const p = parseLatLon(input.value);
+      if (!p) { msg.textContent = "Type it as latitude, longitude."; return; }
+      onSet(p);
+    };
+    set.addEventListener("click", go);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    row.appendChild(input);
+    row.appendChild(set);
+    box.replaceChildren(row, msg);
+    input.focus();
+  });
+  box.appendChild(add);
+  return box;
+}
+
+/* Thumbnails for a hide or location, from this phone's photo store. */
+function photoStrip(placeKey, max) {
+  const strip = document.createElement("div");
+  strip.className = "place-photos";
+  photosFor(placeKey).then((list) => {
+    list.sort((a, b) => (a.takenMs || 0) - (b.takenMs || 0));
+    list.slice(0, max).forEach((ph) => {
+      if (!ph.thumb) return;
+      const img = document.createElement("img");
+      img.className = "place-photo";
+      img.alt = ph.fileName || "photo";
+      const url = URL.createObjectURL(ph.thumb);
+      img.addEventListener("load", () => URL.revokeObjectURL(url), { once: true });
+      img.src = url;
+      strip.appendChild(img);
+    });
+    if (list.length > max) {
+      const more = document.createElement("span");
+      more.className = "place-photos-more";
+      more.textContent = "+" + (list.length - max);
+      strip.appendChild(more);
+    }
+  }).catch(() => {});
+  return strip;
+}
+
+function setLocationPos(id, p) {
+  geo = getObject(KEYS.locationGeo);
+  if (p) geo[id] = { lat: p.lat, lon: p.lon, at: Date.now() };
+  else delete geo[id];
+  setJSON(KEYS.locationGeo, geo);
+}
+
+function setHidePos(entry, p) {
+  if (p) { entry.lat = p.lat; entry.lon = p.lon; }
+  else { delete entry.lat; delete entry.lon; }
+  saveHides();
 }
 let shortlistOnly = false;
 const openSubsections = {};
@@ -359,13 +466,34 @@ function renderDetailHides() {
       note.textContent = h.note;
       main.appendChild(note);
     }
+    if (hasPos(h)) {
+      const a = document.createElement("a");
+      a.className = "place-maps-link";
+      a.href = appleMapsUrl(h.lat, h.lon, h.name);
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = "open in Maps";
+      main.appendChild(a);
+    }
     row.appendChild(main);
     el.appendChild(row);
   });
 }
 
+function renderDetailPlace() {
+  const el = document.getElementById("location-place");
+  if (!el) return;
+  el.innerHTML = "";
+  const name = locationName(detailId) || "";
+  el.appendChild(positionBlock(geo[detailId], name,
+    (p) => { setLocationPos(detailId, p); renderDetailPlace(); },
+    () => { setLocationPos(detailId, null); renderDetailPlace(); }));
+  el.appendChild(photoStrip(locKey(detailId), 12));
+}
+
 function renderDetail() {
   renderTotals();
+  renderDetailPlace();
   renderSessions();
   renderDetailHides();
 }
@@ -515,6 +643,10 @@ function renderHides() {
       sel.focus();
     });
     main.appendChild(locBtn);
+    main.appendChild(positionBlock(entry, entry.name,
+      (p) => { setHidePos(entry, p); renderHides(); },
+      () => { setHidePos(entry, null); renderHides(); }));
+    if (entry.id) main.appendChild(photoStrip(hideKey(entry.id), 4));
 
     const dateEl = document.createElement("div");
     dateEl.className = "log-entry-date";
@@ -602,7 +734,7 @@ export function initLocations() {
     const name = hideName.value.trim();
     const note = hideNote.value.trim();
     if (!name) return;
-    hides.push({ name: name, note: note, timestamp: Date.now(), locationId: hideLoc.value || null });
+    hides.push({ id: makeId("h-"), name: name, note: note, timestamp: Date.now(), locationId: hideLoc.value || null });
     saveHides();
     hideName.value = "";
     hideNote.value = "";
@@ -615,9 +747,11 @@ export function initLocations() {
 
   renderAll();
   renderHides();
+  initPhotoImport();
   on("locations-reload", () => {
     loadAll();
     renderAll();
     renderHides();
+    if (detailId) renderDetail();
   });
 }

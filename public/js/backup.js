@@ -150,10 +150,23 @@ export function mergeMaps(local, imported) {
   const importedHides = I(KEYS.hides, []);
   const importedNames = {};
   (Array.isArray(importedHides) ? importedHides : []).forEach((h) => { importedNames[hideKey(h)] = true; });
-  const isPristineSeed = (h) => SEED_HIDES.some((seed) => seed.name === h.name && seed.note === h.note);
+  const isPristineSeed = (h) => typeof h.lat !== "number" && SEED_HIDES.some((seed) => seed.name === h.name && seed.note === h.note);
+  const droppedIds = {};
   const localHides = (Array.isArray(L(KEYS.hides, [])) ? L(KEYS.hides, []) : [])
-    .filter((h) => !(h && isPristineSeed(h) && importedNames[hideKey(h)]));
-  out[KEYS.hides] = JSON.stringify(unionBy(localHides, importedHides, hideKey));
+    .filter((h) => {
+      const drop = !!(h && isPristineSeed(h) && importedNames[hideKey(h)]);
+      if (drop && h.id) droppedIds[hideKey(h)] = h.id;
+      return !drop;
+    });
+  /* photos on this phone are linked by hide id: the backup's copy of a
+     replaced seed keeps the local id so its photos stay attached */
+  const importedKept = (Array.isArray(importedHides) ? importedHides : []).map((h) =>
+    (h && droppedIds[hideKey(h)] ? Object.assign({}, h, { id: droppedIds[hideKey(h)] }) : h));
+  out[KEYS.hides] = JSON.stringify(unionBy(localHides, importedKept, hideKey));
+  if (local[KEYS.locationGeo] !== undefined || imported[KEYS.locationGeo] !== undefined) {
+    const lg = L(KEYS.locationGeo, {}), ig = I(KEYS.locationGeo, {});
+    out[KEYS.locationGeo] = JSON.stringify(Object.assign({}, isObj(ig) ? ig : {}, isObj(lg) ? lg : {}));
+  }
   out[KEYS.decksEnabled] = JSON.stringify(unionBy(L(KEYS.decksEnabled, []), I(KEYS.decksEnabled, []), (x) => x));
   if (local[KEYS.retired] !== undefined || imported[KEYS.retired] !== undefined) {
     out[KEYS.retired] = JSON.stringify(unionBy(L(KEYS.retired, []), I(KEYS.retired, []), (r) => (r && r.id) || ""));

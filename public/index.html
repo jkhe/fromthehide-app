@@ -138,6 +138,12 @@
           <select id="hide-location-select" class="field" aria-label="Location"></select>
           <button class="log-add-btn" id="hide-add-btn">ADD</button>
         </div>
+        <div class="photo-import">
+          <input type="file" id="photo-import-input" class="visually-hidden" accept="image/*" multiple>
+          <label class="log-add-btn photo-import-btn" for="photo-import-input">IMPORT PHONE PHOTOS</label>
+          <div class="photo-import-hint">In the picker, tap Options and switch Location on.</div>
+          <div class="photo-import-panel" id="photo-import-panel"></div>
+        </div>
         <div class="log-list" id="hides-list"></div>
       </div>
     </section>
@@ -174,6 +180,7 @@
   <div class="sheet-scroll">
     <div class="location-detail-name" id="location-detail-name"></div>
     <div class="loc-totals" id="loc-totals"></div>
+    <div class="sheet-section location-place" id="location-place"></div>
     <div class="sheet-section">
       <button class="locations-link-btn" id="session-form-toggle">+ ADD SESSION</button>
       <div class="session-form" id="session-form" hidden>

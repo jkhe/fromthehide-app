@@ -13,7 +13,7 @@ import { loadReview } from "./review.js";
 import { registerViews, switchView, ensureWakeLockForLook } from "./nav.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "29";
+export const APP_VERSION = "30";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {

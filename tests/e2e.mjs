@@ -74,7 +74,7 @@ await step("migration: schema version, ids, snapshot", async () => {
     snap: !!localStorage.getItem("fth-pre-v1-snapshot"),
     oldLogs: localStorage.getItem("fth-location-logs")
   }));
-  assert.equal(s.v, "3");
+  assert.equal(s.v, "4");
   assert.equal(s.scores["core-c001"], 3);
   assert.ok(s.snap);
   assert.equal(s.oldLogs, null);
@@ -189,13 +189,13 @@ await step("decks: switching core off empties LOOK, on brings it back", async ()
   await openSettings(page);
   await page.waitForSelector("#settings.active");
   await shot(page, "03-settings");
-  await page.click('#settings-decks .switch');
-  assert.equal(await page.locator("#settings-decks .switch").innerText(), "OFF");
+  await page.click('#settings-decks .switch[aria-label="Core deck"]');
+  assert.equal(await page.locator('#settings-decks .switch[aria-label="Core deck"]').innerText(), "OFF");
   await closeSettings(page);
   await page.click("#look-next-btn");
   assert.match(await page.locator("#look-body").innerText(), /No decks switched on/);
   await openSettings(page);
-  await page.click('#settings-decks .switch');
+  await page.click('#settings-decks .switch[aria-label="Core deck"]');
   await closeSettings(page);
   await page.click("#look-next-btn");
   assert.ok(await page.locator("#look-container-text").count());
@@ -488,7 +488,7 @@ await step("export downloads a dated backup where sharing isn't available", asyn
   exported = fs.readFileSync(p, "utf8");
   const obj = JSON.parse(exported);
   assert.equal(obj.app, "from.the.hide");
-  assert.equal(obj.schemaVersion, 3);
+  assert.equal(obj.schemaVersion, 4);
   assert.ok(obj.data["fth-fieldlog"]);
   await closeSettings(page);
 });

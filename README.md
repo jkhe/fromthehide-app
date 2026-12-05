@@ -25,7 +25,10 @@ public/                  the app (served as static files)
     colour-math.js       temperature/brightness statements, CIELAB, push/pull wording
     lens.js, lenses.js   LENS tab and lens records
     log.js               LOG and field-log data
-    locations.js         LOCATIONS: LOCAL / MINE / OCCASIONAL, sessions, HIDES
+    locations.js         LOCATIONS: LOCAL / MINE / OCCASIONAL, sessions, HIDES, positions
+    photos.js            photo store (IndexedDB), distances, Apple Maps links, session length
+    photo-import.js      IMPORT PHONE PHOTOS: one suggestion per photo, each confirmed
+    vendor/exif-lite.js  small EXIF reader (JPEG and HEIC: GPS, date, orientation)
     settings.js          SETTINGS: lenses, decks, notifications, backup
     backup.js            export / import (merge or replace)
     push.js              Web Push, client side
@@ -52,12 +55,13 @@ scripts/build-review.mjs turns PROMPT_REVIEW.md into public/decks/review.json
 ## Stored data
 
 Everything lives in `localStorage` under `fth-` keys, versioned by
-`fth-schema-version` (currently `3`). On load, `migrate.js` upgrades older
+`fth-schema-version` (currently `4`). On load, `migrate.js` upgrades older
 data in place. Before the first migration it saves an untouched copy of every
 `fth-` key in `fth-pre-v1-snapshot`; version 2 (Sigma 45mm removed) copies the
 two lens keys to `fth-pre-v2-snapshot` first; version 3 (notification days and
-windows) copies `fth-push` to `fth-pre-v3-snapshot` first. Import does the same in
-`fth-pre-import-snapshot`.
+windows) copies `fth-push` to `fth-pre-v3-snapshot` first; version 4 (every hide
+gets a stable id, so photos can be linked to it) copies `fth-hides` to
+`fth-pre-v4-snapshot` first. Import does the same in `fth-pre-import-snapshot`.
 
 | Key | Contents |
 |---|---|
@@ -71,7 +75,8 @@ windows) copies `fth-push` to `fth-pre-v3-snapshot` first. Import does the same 
 | `fth-locations-removed` | ids unticked from the list |
 | `fth-locations-custom` | `[{ id, name, section }]` (MINE) |
 | `fth-location-sessions` | `{ locationId: [{ id, date, minutes, notes, instinctive, considered, createdAt }] }` |
-| `fth-hides` | `[{ name, note, timestamp, locationId? }]` |
+| `fth-hides` | `[{ id, name, note, timestamp, locationId?, lat?, lon? }]` |
+| `fth-location-geo` | `{ locationId: { lat, lon, at } }` optional positions of locations |
 | `fth-decks-enabled` | deck ids switched on |
 | `fth-prompts-retired` | `[{ id, at }]` prompts never drawn again (LOOK > ··· > RETIRE) |
 | `fth-pairs-notfit` | `[{ c, a, at }]` container + attention pairs never drawn together (DOESN'T FIT) |
@@ -81,6 +86,23 @@ windows) copies `fth-push` to `fth-pre-v3-snapshot` first. Import does the same 
 **Backups.** Settings > Backup > EXPORT writes `from-the-hide-backup-YYYY-MM-DD.json`
 (the share sheet on iPhone): `{ app, format, exportedAt, schemaVersion, data: { key: rawString } }`.
 IMPORT shows counts, then asks MERGE or REPLACE. Old-app backups are migrated as they come in.
+Photo thumbnails are not in the backup file (see below); positions and hide ids are.
+
+**Photos.** LOCATIONS > HIDES > IMPORT PHONE PHOTOS opens the photo library
+(`<input type=file accept="image/*" multiple>`, no `capture`). iOS strips the
+location unless you tap Options in the picker and switch Location on. The app
+reads GPS and DateTimeOriginal with `vendor/exif-lite.js` (written for this app,
+no network), makes a JPEG thumbnail about 400px on the long edge, and keeps
+only that, in IndexedDB database `fth-photos`, store `photos`
+(`{ id, placeKey: "hide:<id>" | "loc:<id>", thumbData, thumbType, width, height,
+lat, lon, hasGps, takenMs, dateKey, minutes, fileName, importedAt }`). Nothing is
+uploaded. Each photo gets a suggestion that waits for a tap: within
+`MATCH_RADIUS_M` (50m, in `photos.js`) of a hide or location with a position,
+ATTACH HERE; otherwise CREATE HIDE (named by you) with its position; no GPS,
+said plainly, and attach it by hand. Photos attached to one location on one day
+suggest that day's session length (first to last photo, nearest 5 minutes). A
+duration you typed is never changed. "open in Maps" links go to
+`maps.apple.com`; there are no map tiles or map services in the app.
 
 ## Deck format
 
@@ -191,7 +213,8 @@ node --test tests/*.test.mjs
 
 This covers the migration (on fake real-shaped data from the old app), the
 engine, backup merge and replace, colour maths, push encryption (checked by an
-independent decryptor), VAPID, London time and the cron.
+independent decryptor), VAPID, London time and the cron, and the EXIF reader
+(JPEG both byte orders, HEIF, a real HEIC from macOS in `tests/fixtures/`).
 
 The working copy lives at `~/Code/fromthehide-app` (not in Google Drive: Drive
 sync and git don't mix). The browser tests need Playwright, installed once

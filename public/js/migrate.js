@@ -7,16 +7,19 @@
    Version 1 = this rebuild.
    Version 2 = Sigma 45mm (sold) removed from the lens list.
    Version 3 = random notifications: one window for every day becomes day
-               switches plus WEEKDAYS and WEEKENDS windows. */
+               switches plus WEEKDAYS and WEEKENDS windows.
+   Version 4 = every hide gets a permanent id, so photos and a position can
+               be attached to it. */
 
 import { SHADE_BY_NAME, SEED_LENSES, LENS_RENAME_MAP, SEED_HIDES } from "./data.js";
 import { DEFAULT_RANDOM, copyRandom } from "./notify-settings.js";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const SCHEMA_KEY = "fth-schema-version";
 export const SNAPSHOT_KEY = "fth-pre-v1-snapshot";
 export const SNAPSHOT_V2_KEY = "fth-pre-v2-snapshot";
 export const SNAPSHOT_V3_KEY = "fth-pre-v3-snapshot";
+export const SNAPSHOT_V4_KEY = "fth-pre-v4-snapshot";
 export const REMOVED_LENS_IDS = ["sigma-45"];
 
 export const KEYS = {
@@ -38,7 +41,8 @@ export const KEYS = {
   lastBackup: "fth-last-backup",
   retired: "fth-prompts-retired",
   notFit: "fth-pairs-notfit",
-  review: "fth-review"
+  review: "fth-review",
+  locationGeo: "fth-location-geo"
 };
 
 function parse(raw, fallback) {
@@ -246,6 +250,30 @@ function migrate2to3(map, opts) {
   return out;
 }
 
+/* v3 -> v4: give each hide an id ("h-" + its timestamp + its position).
+   Nothing else in a hide changes. fth-hides is copied to fth-pre-v4-snapshot first. */
+function migrate3to4(map, opts) {
+  const out = Object.assign({}, map);
+  const hides = parse(map[KEYS.hides], null);
+  if (Array.isArray(hides) && hides.some((h) => isPlainObject(h) && !h.id)) {
+    if (opts.snapshot && out[SNAPSHOT_V4_KEY] === undefined) {
+      out[SNAPSHOT_V4_KEY] = JSON.stringify({ takenAt: opts.now, data: { [KEYS.hides]: map[KEYS.hides] } });
+    }
+    const used = {};
+    hides.forEach((h) => { if (isPlainObject(h) && h.id) used[h.id] = true; });
+    const withIds = hides.map((h, i) => {
+      if (!isPlainObject(h) || h.id) return h;
+      let id = "h-" + (typeof h.timestamp === "number" ? h.timestamp : 0) + "-" + i;
+      while (used[id]) id += "x";
+      used[id] = true;
+      return Object.assign({ id: id }, h);
+    });
+    out[KEYS.hides] = JSON.stringify(withIds);
+  }
+  out[SCHEMA_KEY] = "4";
+  return out;
+}
+
 /* Run every pending migration. Returns a new map; never mutates the input. */
 export function migrateMap(map, textToId, opts) {
   const o = Object.assign({ now: Date.now(), snapshot: true }, opts || {});
@@ -262,6 +290,10 @@ export function migrateMap(map, textToId, opts) {
   if (v < 3) {
     current = migrate2to3(current, o);
     v = 3;
+  }
+  if (v < 4) {
+    current = migrate3to4(current, o);
+    v = 4;
   }
   return current;
 }

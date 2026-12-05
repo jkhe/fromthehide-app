@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
+import { jpegWithExif } from "./exif-fixture.mjs";
 
 const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { webkit, devices } = require("playwright");
@@ -64,7 +65,7 @@ const oldPush = {
 
   await step("notifications: old settings migrate to day switches and two windows", async () => {
     const s = await page.evaluate(() => ({ v: localStorage.getItem("fth-schema-version"), push: JSON.parse(localStorage.getItem("fth-push")), snap: !!localStorage.getItem("fth-pre-v3-snapshot") }));
-    assert.equal(s.v, "3");
+    assert.equal(s.v, "4");
     assert.ok(s.snap);
     assert.deepEqual(s.push.random.kinds, ["pair"]);
     assert.deepEqual(s.push.random.weekday, { start: "16:30", end: "19:00" });
@@ -256,6 +257,152 @@ const oldPush = {
   });
 
   await step("review: no page errors", async () => assert.deepEqual(errors, []));
+  await ctx.close();
+}
+
+/* ---------- 5. phone photo import ---------- */
+
+const baseJpg = fs.readFileSync(new URL("./fixtures/base.jpg", import.meta.url));
+const BROCKLEY = { lat: 51.4652, lon: -0.0366 };
+const photo = (name, opts) => ({ name: name, mimeType: "image/jpeg", buffer: jpegWithExif(baseJpg, opts) });
+const photoCount = (page) => page.evaluate(() => new Promise((resolve) => {
+  const req = indexedDB.open("fth-photos");
+  req.onsuccess = () => {
+    const db = req.result;
+    if (!db.objectStoreNames.contains("photos")) { db.close(); resolve([]); return; }
+    const c = db.transaction("photos").objectStore("photos").getAll();
+    c.onsuccess = () => { db.close(); resolve(c.result.map((r) => r.placeKey)); };
+  };
+}));
+
+async function openHides(page) {
+  await page.locator('.nav-btn[data-view="locations"]').tap();
+  await page.locator('.loc-subnav-btn[data-locsubview="hides"]').tap();
+  await page.waitForSelector("#locsubview-hides .photo-import-hint");
+}
+
+{
+  const { ctx, page, errors } = await freshPage({ "fth-decks-enabled": '["core"]' });
+  const offsite = [];
+  page.on("request", (r) => { if (!/^(http:\/\/127\.0\.0\.1|blob:|data:)/.test(r.url())) offsite.push(r.url()); });
+  await page.evaluate((g) => localStorage.setItem("fth-location-geo", JSON.stringify({ brockley: { lat: g.lat, lon: g.lon, at: 1 } })), BROCKLEY);
+  await page.reload();
+  await page.waitForSelector("#look-body > *");
+  const hidesBefore = await page.evaluate(() => JSON.parse(localStorage.getItem("fth-hides")).length);
+
+  await step("photos: IMPORT PHONE PHOTOS picks from the library (image/*, multiple, no capture)", async () => {
+    await openHides(page);
+    const attrs = await page.locator("#photo-import-input").evaluate((i) => ({ type: i.type, accept: i.accept, multiple: i.multiple, capture: i.hasAttribute("capture") }));
+    assert.deepEqual(attrs, { type: "file", accept: "image/*", multiple: true, capture: false });
+    assert.match(await page.locator("#locsubview-hides .photo-import-hint").innerText(), /^In the picker, tap Options and switch Location on\.$/);
+    assert.ok(await page.locator("label.photo-import-btn").isVisible());
+  });
+
+  await step("photos: each photo gets a plain suggestion and nothing is saved yet", async () => {
+    await page.setInputFiles("#photo-import-input", [
+      photo("near-1.jpg", { date: "2026:12:05 14:02:11", offset: "+00:00", lat: BROCKLEY.lat + 0.0002, lon: BROCKLEY.lon }),
+      photo("near-2.jpg", { date: "2026:12:05 15:31:40", offset: "+00:00", lat: BROCKLEY.lat, lon: BROCKLEY.lon + 0.0002 }),
+      photo("no-gps.jpg", { date: "2026:12:05 15:00:00", offset: "+00:00" }),
+      photo("far.jpg", { date: "2026:12:04 10:00:00", offset: "+00:00", lat: 51.5007, lon: -0.1246 })
+    ]);
+    await page.waitForSelector(".photo-card >> nth=3");
+    const cards = await page.locator(".photo-card").allInnerTexts();
+    assert.match(cards[0], /\d+ m from Brockley\./);
+    assert.match(cards[0], /ATTACH HERE/i);
+    assert.match(cards[2], /No location in this photo\./);
+    assert.match(cards[3], /Nothing within 50 m/);
+    assert.match(await page.locator("#photo-import-panel .status-line").first().innerText(), /4 photos: 3 with a location, 1 without/);
+    assert.deepEqual(await photoCount(page), []);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("fth-hides")).length), hidesBefore);
+    const thumb = await page.locator(".photo-card img.photo-thumb").first().evaluate((i) => new Promise((res) => (i.complete ? res([i.naturalWidth, i.naturalHeight]) : (i.onload = () => res([i.naturalWidth, i.naturalHeight])))));
+    assert.deepEqual(thumb, [400, 300]);
+  });
+
+  await step("photos: ATTACH HERE twice suggests the session from first and last photo times", async () => {
+    await page.locator(".photo-card >> nth=0").getByRole("button", { name: /attach here/i }).tap();
+    await page.locator(".photo-card >> nth=1").getByRole("button", { name: /attach here/i }).tap();
+    await page.waitForSelector(".photo-session");
+    const text = await page.locator("#photo-sessions").innerText();
+    assert.match(text, /Brockley, Sat 5 Dec: 2 photos from 14:02 to 15:31, about 90 min\./i);
+    assert.deepEqual(await photoCount(page), ["loc:brockley", "loc:brockley"]);
+    /* still not saved until tapped */
+    assert.equal(await page.evaluate(() => (JSON.parse(localStorage.getItem("fth-location-sessions") || "{}").brockley || []).length), 0);
+    await page.locator(".photo-session").getByRole("button", { name: /add session, 90 min/i }).tap();
+    const sessions = await page.evaluate(() => JSON.parse(localStorage.getItem("fth-location-sessions")));
+    assert.equal(sessions.brockley.length, 1);
+    assert.equal(sessions.brockley[0].date, "2026-12-05");
+    assert.equal(sessions.brockley[0].minutes, 90);
+  });
+
+  await step("photos: no GPS is attached by hand", async () => {
+    const card = page.locator(".photo-card >> nth=2");
+    await card.getByRole("button", { name: /^attach$/i }).tap();
+    assert.match(await card.innerText(), /Choose a hide or location first\./);
+    await card.locator("select").selectOption({ label: "Krust, Forest Hill" });
+    await card.getByRole("button", { name: /^attach$/i }).tap();
+    await page.waitForFunction(() => /Attached to Krust, Forest Hill\./.test(document.querySelectorAll(".photo-card")[2].innerText));
+    assert.equal((await photoCount(page)).filter((k) => k.indexOf("hide:") === 0).length, 1);
+  });
+
+  await step("photos: far from anywhere becomes a new hide only once named and confirmed", async () => {
+    const card = page.locator(".photo-card >> nth=3");
+    await card.getByRole("button", { name: /create hide/i }).tap();
+    assert.match(await card.innerText(), /Give the hide a name first\./);
+    await card.locator('input[aria-label="Name for the new hide"]').fill("Parliament Square");
+    await card.getByRole("button", { name: /create hide/i }).tap();
+    await page.waitForFunction(() => /New hide/.test(document.querySelectorAll(".photo-card")[3].innerText));
+    const hides = await page.evaluate(() => JSON.parse(localStorage.getItem("fth-hides")));
+    assert.equal(hides.length, hidesBefore + 1);
+    const h = hides.find((x) => x.name === "Parliament Square");
+    assert.ok(/^h-/.test(h.id));
+    assert.ok(Math.abs(h.lat - 51.5007) < 1e-5 && Math.abs(h.lon + 0.1246) < 1e-5);
+    assert.ok((await photoCount(page)).indexOf("hide:" + h.id) !== -1);
+  });
+
+  await step("photos: the hide shows its thumbnail and an Apple Maps link", async () => {
+    const row = page.locator("#hides-list .log-entry", { hasText: "Parliament Square" });
+    await row.locator("img.place-photo").waitFor();
+    const href = await row.locator("a.place-maps-link").getAttribute("href");
+    assert.equal(href, "https://maps.apple.com/?ll=51.500700,-0.124600&q=Parliament%20Square");
+  });
+
+  await step("photos: the location detail shows its position, photos and Maps link", async () => {
+    await page.locator('.loc-subnav-btn[data-locsubview="all"]').tap();
+    await page.locator(".location-name-zone", { hasText: /^Brockley$/ }).tap();
+    await page.locator("#location-place img.place-photo >> nth=1").waitFor();
+    assert.match(await page.locator("#location-place").innerText(), /51\.46520, -0\.03660/);
+    assert.match(await page.locator("#location-place a.place-maps-link").getAttribute("href"), /^https:\/\/maps\.apple\.com\/\?ll=51\.465200,-0\.036600&q=Brockley$/);
+    await page.locator("#location-detail-back-btn").tap();
+  });
+
+  await step("photos: nothing went anywhere but this phone", async () => assert.deepEqual(offsite, []));
+  await step("photos: no page errors", async () => assert.deepEqual(errors, []));
+  await ctx.close();
+}
+
+{
+  /* a duration you typed is never overwritten */
+  const sessions = { brockley: [{ id: "s-mine", date: "2026-12-05", minutes: 45, notes: "typed", instinctive: 0, considered: 0, createdAt: 1 }] };
+  const { ctx, page, errors } = await freshPage({ "fth-decks-enabled": '["core"]', "fth-location-sessions": JSON.stringify(sessions),
+    "fth-location-geo": JSON.stringify({ brockley: { lat: BROCKLEY.lat, lon: BROCKLEY.lon, at: 1 } }) });
+  await step("photos: a session length you entered is left alone", async () => {
+    await openHides(page);
+    await page.setInputFiles("#photo-import-input", [
+      photo("a.jpg", { date: "2026:12:05 14:00:00", offset: "+00:00", lat: BROCKLEY.lat, lon: BROCKLEY.lon }),
+      photo("b.jpg", { date: "2026:12:05 16:00:00", offset: "+00:00", lat: BROCKLEY.lat, lon: BROCKLEY.lon })
+    ]);
+    await page.waitForSelector(".photo-card >> nth=1");
+    await page.locator(".photo-card >> nth=0").getByRole("button", { name: /attach here/i }).tap();
+    await page.locator(".photo-card >> nth=1").getByRole("button", { name: /attach here/i }).tap();
+    await page.waitForSelector(".photo-session");
+    const text = await page.locator("#photo-sessions").innerText();
+    assert.match(text, /about 120 min/);
+    assert.match(text, /You entered 45 min for that day\. Left as it is\./);
+    assert.equal(await page.locator(".photo-session button").count(), 0);
+    const after = await page.evaluate(() => JSON.parse(localStorage.getItem("fth-location-sessions")));
+    assert.deepEqual(after, sessions);
+  });
+  await step("photos (typed duration): no page errors", async () => assert.deepEqual(errors, []));
   await ctx.close();
 }
 

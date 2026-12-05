@@ -61,8 +61,10 @@ await step("every app file is precached", async () => {
   for (const p of ["/", "/css/app.css", "/js/app.js", "/js/look.js", "/decks/core.json", "/decks/index.json", "/manifest.json", "/icons/icon-192.png"]) {
     assert.ok(keys.includes(p), "missing " + p);
   }
-  const jsFiles = fs.readdirSync(path.join(root, "js")).map((f) => "/js/" + f);
-  jsFiles.forEach((f) => assert.ok(keys.includes(f), "js not precached: " + f));
+  /* every file under js/ and decks/, subfolders included (js/vendor/) */
+  const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((d) =>
+    (d.isDirectory() ? walk(dir + "/" + d.name) : d.name.startsWith(".") ? [] : ["/" + dir + "/" + d.name]));
+  [...walk("js"), ...walk("decks")].forEach((f) => assert.ok(keys.includes(f), "not precached: " + f));
 });
 
 await step("works fully offline: reload, draw, colour, log, locations", async () => {

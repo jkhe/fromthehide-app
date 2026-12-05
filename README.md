@@ -1,42 +1,176 @@
 # from.the.hide
 
-A personal photography practice tool for a street and colour photographer. Installable as a Progressive Web App and works fully offline after first load.
+A personal photography practice tool for a street and colour photographer.
+It's a Progressive Web App used from the iPhone Home Screen. Everything
+except notifications works fully offline once it has loaded once.
+
+Live: **https://app.fromthehide.uk** (Cloudflare Workers).
+The old address, https://cute-kheer-31fd7a.netlify.app, now serves only the
+final version of the original app, with an EXPORT BACKUP button and a link here.
 
 ## Structure
 
-- `index.html` — the entire app: markup, CSS, and JS, all inlined. No external requests, no CDN fonts.
-- `manifest.json` — PWA manifest (name, icons, colours, display mode).
-- `sw.js` — service worker that caches all assets on install for offline use.
-- `icons/icon-192.png`, `icons/icon-512.png` — app icons.
+```
+public/                  the app (served as static files)
+  index.html             markup only
+  css/app.css            all styles
+  js/                    plain ES modules, no framework, no build step
+    app.js               startup: storage.persist(), decks, migration, views, service worker
+    migrate.js           versioned migration of fth- data (fth-schema-version)
+    store.js             localStorage helpers, dates, tiny event bus
+    engine.js            prompt engine (pure; also used by the server)
+    decks.js             loads decks/*.json, enabled-deck setting
+    look.js              LOOK
+    colour.js            COLOUR: SHADES, PAIRINGS, STREET, pairing study view
+    colour-math.js       temperature/brightness statements, CIELAB, push/pull wording
+    lens.js, lenses.js   LENS tab and lens records
+    log.js               LOG and field-log data
+    locations.js         LOCATIONS: LOCAL / MINE / OCCASIONAL, sessions, HIDES
+    settings.js          SETTINGS: lenses, decks, notifications, backup
+    backup.js            export / import (merge or replace)
+    push.js              Web Push, client side
+    data.js              shades, location lists, seed lenses and hides
+  decks/index.json       which decks exist
+  decks/core.json        every original prompt, verbatim, with stable ids
+  sw.js                  service worker: precache, update line, push display
+  manifest.json, icons/, _headers
+worker/                  the server (Cloudflare Worker)
+  index.js               /api/* endpoints + cron for the weekly reminder
+  webpush.js             VAPID + RFC 8291 encryption using WebCrypto only
+wrangler.jsonc           Cloudflare config (assets, KV, cron, custom domain)
+legacy/                  the original single-file app (served by Netlify)
+netlify.toml             tells Netlify to publish legacy/
+tests/                   unit, server and browser tests
+PROMPT_REVIEW.md         flagged prompts (prompts themselves unchanged)
+```
 
-## Deploy on Netlify (drag and drop)
+## Stored data
 
-1. Go to [netlify.com](https://netlify.com) and sign in (GitHub login works fine).
-2. From the dashboard, drag this whole folder onto the "Sites" area — or use "Add new site" → "Deploy manually" and drop the folder.
-3. Netlify gives you a URL like `from-the-hide.netlify.app`.
+Everything lives in `localStorage` under `fth-` keys, versioned by
+`fth-schema-version` (currently `1`). On load, `migrate.js` upgrades older
+data in place. Before the first migration it saves an untouched copy of every
+`fth-` key in `fth-pre-v1-snapshot`. Import does the same in
+`fth-pre-import-snapshot`.
 
-## Deploy on Netlify (via GitHub, auto-deploy on push)
+| Key | Contents |
+|---|---|
+| `fth-prompt-scores` | `{ promptId: score }` (kept it +1, skip -0.5, floor -2) |
+| `fth-prompt-scores-unmatched` | old text-keyed scores whose prompt is in no deck |
+| `fth-fieldlog` | `[{ shade, shade2?, note, timestamp, returned }]` |
+| `fth-last-return` | time of the last weekly GO BACK |
+| `fth-lenses` | `[{ id, name, focal, focus: "AF"/"MF", pace: "reactive"/"slow", desc }]` |
+| `fth-lenses-today` | lens ids out today (missing = all) |
+| `fth-session-count`, `fth-last-opened-date` | "Nth time out" |
+| `fth-locations-removed` | ids unticked from the list |
+| `fth-locations-custom` | `[{ id, name, section }]` (MINE) |
+| `fth-location-sessions` | `{ locationId: [{ id, date, minutes, notes, instinctive, considered, createdAt }] }` |
+| `fth-hides` | `[{ name, note, timestamp, locationId? }]` |
+| `fth-decks-enabled` | deck ids switched on |
+| `fth-push`, `fth-last-backup` | this device only; never taken from a backup |
 
-1. Push this repository to GitHub.
-2. On [netlify.com](https://netlify.com), click "Add new site" → "Import an existing project" → choose the repo.
-3. No build command is needed — leave the build command empty and set the publish directory to the repository root (`.`).
-4. Netlify deploys automatically on every push to the main branch.
+**Backups.** Settings > Backup > EXPORT writes `from-the-hide-backup-YYYY-MM-DD.json`
+(the share sheet on iPhone): `{ app, format, exportedAt, schemaVersion, data: { key: rawString } }`.
+IMPORT shows counts, then asks MERGE or REPLACE. Old-app backups are migrated as they come in.
 
-## Deploy on GitHub Pages
+## Deck format
 
-1. Push this repository to GitHub.
-2. In the repo settings, open "Pages", and set the source to the `main` branch, root directory.
-3. GitHub gives you a URL like `username.github.io/repo-name`.
+`public/decks/<id>.json`:
 
-## Install on iPhone (Safari)
+```json
+{
+  "id": "core",
+  "title": "Core",
+  "essay": "",
+  "containers":     [{ "id": "core-c001", "text": "…", "pace": "any|reactive|slow", "axis": "veil" }],
+  "attentions":     [{ "id": "core-a001", "text": "…", "axis": "veil" }],
+  "lensContainers": [{ "id": "core-l01", "text": "…" }]
+}
+```
 
-1. Open the deployed URL in Safari on the iPhone.
-2. Tap the Share icon.
-3. Tap "Add to Home Screen".
-4. Launch from the home screen icon — it opens full screen, no browser chrome, and works offline after the first load.
+- Ids are permanent: scores are stored against them. Never reuse or renumber
+  an id; add new ones at the end.
+- An attention is drawn from the same `axis` as its container.
+- `pace`: `any` always; `reactive`/`slow` only when a lens with that pace is out today.
+- Lens containers join the pool when two or more lenses are out.
+- To add a deck: add the file, list it in `decks/index.json`, and add it to
+  `ASSETS` in `sw.js` so it works offline.
 
-## Notes
+## Releasing a change
 
-- Everything (prompts, colour swatches, pairings, lens descriptions) is hardcoded in `index.html`. Nothing is fetched at runtime.
-- The service worker caches all app assets on install, so the app works with no network connection after the first visit.
-- No external dependencies, fonts, or API calls.
+1. Bump `CACHE_NAME` in `public/sw.js` **and** `APP_VERSION` in `public/js/app.js`
+   (e.g. v22 to v23). Otherwise the phone keeps the cached version.
+2. If you added a file under `public/`, add it to `ASSETS` in `sw.js`.
+3. Push to `main`. Cloudflare builds and deploys automatically. The phone
+   shows "update available, tap to reload" next time the app is opened.
+
+Pushing to `main` also triggers a Netlify deploy of `legacy/` (15 credits).
+To stop that, unlink the repo in Netlify (Site configuration > Build & deploy >
+Continuous deployment > Unlink) once the move is done.
+
+## Notifications (Web Push)
+
+- Settings > Notifications > ENABLE (iPhone: only works from the Home Screen app).
+- The phone's subscription and the weekly day/time (London time, default
+  Saturday 08:30) are stored in Cloudflare KV.
+- A Cron Trigger runs every 5 minutes. The worker works out London local time
+  itself, so BST and GMT are both right. A reminder is due from the chosen time
+  for an hour, and sent once that day.
+- The reminder is "from.the.hide" plus one axis-matched CONTAINER + ATTENTION
+  pair from the decks that are switched on. Tapping it opens LOOK on that pair
+  (`/?c=<containerId>&a=<attentionId>`).
+- Expired subscriptions (404/410 from the push service) are deleted.
+- To add a notification type, add an entry to `NOTIFICATION_TYPES` in
+  `worker/index.js` with `isDue()` and `build()`.
+
+### Environment
+
+Set these as **secrets** on the Worker (Cloudflare dashboard > Workers & Pages >
+from-the-hide-app > Settings > Variables and Secrets). Never commit them.
+
+| Name | What |
+|---|---|
+| `VAPID_PUBLIC_KEY` | base64url, 65-byte uncompressed P-256 public key |
+| `VAPID_PRIVATE_KEY` | base64url, 32-byte private key |
+| `VAPID_SUBJECT` | (plain var in `wrangler.jsonc`) contact URL sent to push services |
+
+Generate a new pair with:
+
+```bash
+node -e 'const c=require("crypto");const {privateKey}=c.generateKeyPairSync("ec",{namedCurve:"P-256"});const j=privateKey.export({format:"jwk"});console.log("VAPID_PUBLIC_KEY="+Buffer.concat([Buffer.from([4]),Buffer.from(j.x,"base64url"),Buffer.from(j.y,"base64url")]).toString("base64url"));console.log("VAPID_PRIVATE_KEY="+j.d)'
+```
+
+Changing the keys means every phone has to turn notifications off and on again.
+
+Bindings: `ASSETS` (static files) and `FTH_KV` (created automatically on the
+first deploy). Everything fits the Workers Free plan: 10 ms CPU per request
+or cron run, 5 cron triggers per account, and KV free limits.
+
+## Tests
+
+```bash
+node --test tests/*.test.mjs
+```
+
+This covers the migration (on fake real-shaped data from the old app), the
+engine, backup merge and replace, colour maths, push encryption (checked by an
+independent decryptor), VAPID, London time and the cron.
+
+The browser tests need Playwright (`npm i playwright && npx playwright install`)
+and use an iPhone-sized viewport:
+
+```bash
+python3 -m http.server 8731 --directory public &
+python3 -m http.server 8732 --directory legacy &
+node tests/e2e.mjs http://127.0.0.1:8731 webkit
+node tests/e2e.mjs http://127.0.0.1:8731 chromium
+node tests/e2e-sw.mjs
+node tests/e2e-legacy.mjs http://127.0.0.1:8732 http://127.0.0.1:8731
+```
+
+Local server with the Worker: `npx wrangler dev`. Put the keys in a
+`.dev.vars` file, which is git-ignored.
+
+## Install on iPhone
+
+Open https://app.fromthehide.uk in Safari, then Share > Add to Home Screen,
+and open it from the Home Screen icon.

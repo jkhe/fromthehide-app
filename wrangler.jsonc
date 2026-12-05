@@ -11,8 +11,10 @@
     "not_found_handling": "none"
   },
   // KV namespace for push subscriptions and notification settings.
+  // No id: Cloudflare creates it on the first deploy (automatic provisioning).
+  // If you ever create it by hand, put its id here.
   "kv_namespaces": [
-    { "binding": "FTH_KV", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+    { "binding": "FTH_KV" }
   ],
   // Every 5 minutes; the worker checks London time itself (BST/GMT safe).
   "triggers": { "crons": ["*/5 * * * *"] },

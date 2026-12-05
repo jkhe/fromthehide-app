@@ -314,6 +314,10 @@ function localHasUserData() {
     Object.values(sessions).some((v) => Array.isArray(v) && v.length > 0);
 }
 
+function plural(n, one, many) {
+  return n + " " + (n === 1 ? one : many);
+}
+
 function showImportSummary(prepared) {
   const panel = document.getElementById("import-panel");
   panel.innerHTML = "";
@@ -324,13 +328,13 @@ function showImportSummary(prepared) {
     "THIS BACKUP" + (when && !isNaN(when) ? " · " + formatShortDate(when.getTime()) + " " + when.getFullYear() : "")));
   const ul = el("ul");
   [
-    c.logEntries + " log entries (" + c.pairs + " pairs)",
-    c.scores + " prompt scores" + (c.unmatchedScores ? " (+" + c.unmatchedScores + " for prompts not in any deck)" : ""),
-    c.lenses + " lenses",
-    c.customLocations + " of your own locations, " + c.removedLocations + " removed from the list",
-    c.sessions + " location sessions across " + c.sessionPlaces + " places",
-    c.hides + " hides",
-    c.timesOut + " times out"
+    plural(c.logEntries, "log entry", "log entries") + " (" + plural(c.pairs, "pair", "pairs") + ")",
+    plural(c.scores, "prompt score", "prompt scores") + (c.unmatchedScores ? " (+" + c.unmatchedScores + " for prompts not in any deck)" : ""),
+    plural(c.lenses, "lens", "lenses"),
+    plural(c.customLocations, "of your own locations", "of your own locations") + ", " + c.removedLocations + " removed from the list",
+    plural(c.sessions, "location session", "location sessions") + " across " + plural(c.sessionPlaces, "place", "places"),
+    plural(c.hides, "hide", "hides"),
+    plural(c.timesOut, "time out", "times out")
   ].forEach((t) => ul.appendChild(el("li", "", t)));
   box.appendChild(ul);
   if (prepared.fromVersion === 0) {

@@ -1,0 +1,5 @@
+{
+  "decks": [
+    { "id": "core", "title": "Core", "defaultEnabled": true }
+  ]
+}

@@ -1,0 +1,217 @@
+/* node --test tests/  (Node 20+, no dependencies) */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { v0Fixture } from "./fixtures-v0.mjs";
+import { migrateMap, KEYS, SNAPSHOT_KEY, SCHEMA_KEY, migrateLocalStorage } from "../public/js/migrate.js";
+import { textToIdMap, drawPair, buildPools, applyFeedback, weightFor, getContainerPool } from "../public/js/engine.js";
+import { mergeMaps, prepareImport, buildBackup, summarise, applyReplace, applyMerge, PRE_IMPORT_SNAPSHOT_KEY } from "../public/js/backup.js";
+import { lightnessL, greyOf, shiftLightness, hexToLab, labToHex, SHIMMER_L_THRESHOLD, advanceStatement } from "../public/js/colour-math.js";
+import { SEED_HIDES } from "../public/js/data.js";
+
+const core = JSON.parse(fs.readFileSync(new URL("../public/decks/core.json", import.meta.url), "utf8"));
+const textToId = textToIdMap([core]);
+const NOW = new Date("2026-12-05T10:00:00Z").getTime();
+const P = (map, k) => JSON.parse(map[k]);
+
+class MemStorage {
+  constructor(obj) { this.m = new Map(Object.entries(obj || {})); }
+  get length() { return this.m.size; }
+  key(i) { return Array.from(this.m.keys())[i] ?? null; }
+  getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
+  setItem(k, v) { this.m.set(k, String(v)); }
+  removeItem(k) { this.m.delete(k); }
+  dump() { return Object.fromEntries(this.m); }
+}
+
+test("deck: every prompt has a unique stable id and the counts match the old app", () => {
+  assert.equal(core.containers.length, 164);
+  assert.equal(core.attentions.length, 94);
+  assert.equal(core.lensContainers.length, 6);
+  const ids = [...core.containers, ...core.attentions, ...core.lensContainers].map((p) => p.id);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("deck: prompts are verbatim from the old index.html", () => {
+  const legacy = fs.readFileSync(new URL("../legacy/index.html", import.meta.url), "utf8");
+  for (const p of [...core.containers, ...core.attentions, ...core.lensContainers]) {
+    const asJs = JSON.stringify(p.text).slice(1, -1).replace(/—/g, "\\u2014");
+    assert.ok(legacy.includes(JSON.stringify(p.text).slice(1, -1)) || legacy.includes(asJs), "not found verbatim: " + p.text);
+  }
+});
+
+test("migration v0 -> v1 keeps every piece of data", () => {
+  const before = v0Fixture();
+  const after = migrateMap(before, textToId, { now: NOW });
+
+  assert.equal(after[SCHEMA_KEY], "1");
+
+  // snapshot of the untouched originals
+  const snap = P(after, SNAPSHOT_KEY);
+  assert.deepEqual(snap.data, before);
+
+  // scores: text -> id, unmatched kept aside
+  const scores = P(after, KEYS.scores);
+  assert.equal(scores["core-c001"], 3);
+  assert.equal(scores[textToId["What's allowed to be seen, and what isn't."]], -0.5);
+  assert.equal(scores["core-l01"], 1);
+  assert.equal(scores["core-c002"], -2);
+  assert.deepEqual(P(after, KEYS.scoresUnmatched), { "A prompt that was deleted from the code long ago": 2 });
+
+  // log: same length, pair split, odd entries untouched
+  const log = P(after, KEYS.log);
+  assert.equal(log.length, 5);
+  assert.deepEqual(log[1], { shade: "Rust", shade2: "Sky", note: "saved pairing", timestamp: new Date("2026-10-05T18:00:00Z").getTime(), returned: false });
+  assert.equal(log[0].returned, true);
+  assert.equal(log[3].shade, "Not A Shade");
+  assert.equal(log[4].shade, "Hot + Teal + Bone"); // not a clean pair: left alone
+  assert.equal(log[2].shade, null);
+
+  // counters untouched
+  assert.equal(after[KEYS.sessionCount], "37");
+  assert.equal(after[KEYS.lastOpened], "2026-12-04");
+  assert.equal(after[KEYS.lastReturn], before[KEYS.lastReturn]);
+
+  // lenses: six seeded, today's selection carried through the rename
+  const lenses = P(after, KEYS.lenses);
+  assert.equal(lenses.length, 6);
+  assert.deepEqual(P(after, KEYS.lensesToday), ["ricoh-28", "skopar-50", "telyt-180"]);
+  assert.deepEqual(lenses.filter((l) => l.pace === "slow").map((l) => l.name), ["Voigtländer Skopar 50mm", "Elmarit-R 135mm", "APO-Telyt-R 180mm"]);
+
+  // locations
+  assert.equal(after[KEYS.locationsRemoved], before[KEYS.locationsRemoved]);
+  assert.equal(after[KEYS.locationsCustom], before[KEYS.locationsCustom]);
+  assert.equal(after[KEYS.locationLogsV0], undefined);
+  const sessions = P(after, KEYS.locationSessions);
+  assert.equal(sessions.battersea.length, 2);
+  assert.equal(sessions.battersea[0].notes, "Turbine Hall at 4pm, light shafts gone by 4.20");
+  assert.equal(sessions.battersea[0].date, "2026-11-01");
+  assert.equal(sessions.battersea[0].minutes, null);
+  assert.equal(sessions.battersea[0].instinctive, 0);
+  assert.equal(sessions.c1[0].notes, "frost on the benches");
+
+  // hides: own note kept, missing seeds added, nothing overwritten
+  const hides = P(after, KEYS.hides);
+  const spoons = hides.filter((h) => h.name === "Wetherspoons, Brockley");
+  assert.equal(spoons.length, 1);
+  assert.equal(spoons[0].note, "my own note about the window seats");
+  assert.ok(hides.find((h) => h.name === "Lewisham bus garage"));
+  assert.equal(hides.length, 2 + SEED_HIDES.length - 1);
+
+  assert.deepEqual(P(after, KEYS.decksEnabled), ["core"]);
+});
+
+test("migration is idempotent and safe to re-run after an interruption", () => {
+  const once = migrateMap(v0Fixture(), textToId, { now: NOW });
+  const again = migrateMap(once, textToId, { now: NOW + 1000 });
+  assert.deepEqual(again, once);
+  // simulate a crash before the version key was written
+  const interrupted = Object.assign({}, once);
+  delete interrupted[SCHEMA_KEY];
+  const rerun = migrateMap(interrupted, textToId, { now: NOW + 5000 });
+  assert.deepEqual(P(rerun, KEYS.scores), P(once, KEYS.scores));
+  assert.deepEqual(P(rerun, KEYS.locationSessions), P(once, KEYS.locationSessions));
+  assert.deepEqual(P(rerun, KEYS.hides).length, P(once, KEYS.hides).length);
+  assert.deepEqual(P(rerun, KEYS.lensesToday), P(once, KEYS.lensesToday));
+});
+
+test("migration on a real Storage object writes version last and touches nothing else", () => {
+  const s = new MemStorage(Object.assign({ "unrelated-key": "keep me" }, v0Fixture()));
+  const res = migrateLocalStorage(s, textToId);
+  assert.equal(res.migrated, true);
+  assert.equal(s.getItem("unrelated-key"), "keep me");
+  assert.equal(s.getItem(SCHEMA_KEY), "1");
+  assert.equal(migrateLocalStorage(s, textToId).migrated, false);
+});
+
+test("empty storage (fresh install) gets seeds and version", () => {
+  const after = migrateMap({}, textToId, { now: NOW });
+  assert.equal(after[SNAPSHOT_KEY], undefined);
+  assert.equal(P(after, KEYS.hides).length, SEED_HIDES.length);
+  assert.equal(P(after, KEYS.lenses).length, 6);
+  assert.equal(after[KEYS.lensesToday], undefined); // nothing stored = all lenses out, as before
+});
+
+test("engine: weights, caps, floor and cooldown match the old app", () => {
+  assert.equal(weightFor(0), 1);
+  assert.equal(weightFor(10), 6);
+  assert.ok(Math.abs(weightFor(-2) - 0.2) < 1e-9);
+  const s = {};
+  applyFeedback(s, ["x"], false); applyFeedback(s, ["x"], false); applyFeedback(s, ["x"], false); applyFeedback(s, ["x"], false); applyFeedback(s, ["x"], false);
+  assert.equal(s.x, -2);
+  applyFeedback(s, ["x"], true);
+  assert.equal(s.x, -1);
+
+  const pools = buildPools([core], ["core"]);
+  const recentC = [], recentA = [];
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    const pair = drawPair(pools, { activePaces: { reactive: true, slow: true }, selectedLensCount: 6, scores: {}, recentC, recentA });
+    seen.push(pair.container.id);
+    if (pair.container.axis) assert.equal(pair.attention.axis, pair.container.axis);
+  }
+  assert.equal(new Set(seen.slice(0, 5)).size, 5); // no repeat inside the cooldown window
+});
+
+test("engine: pace filter reads the lens paces", () => {
+  const pools = buildPools([core], ["core"]);
+  const reactiveOnly = getContainerPool(pools, { reactive: true }, 1);
+  assert.ok(reactiveOnly.every((c) => c.id.startsWith("core-c")));
+  assert.ok(!reactiveOnly.some((c) => core.containers.find((x) => x.id === c.id).pace === "slow"));
+  const withLens = getContainerPool(pools, { reactive: true }, 2);
+  assert.equal(withLens.length, reactiveOnly.length + 6);
+  const none = buildPools([core], []);
+  assert.equal(drawPair(none, {}), null);
+});
+
+test("backup: v0 export imports, counts are right, merge keeps everything", () => {
+  const backupText = JSON.stringify(buildBackup(v0Fixture(), NOW));
+  const prepared = prepareImport(backupText, textToId);
+  assert.equal(prepared.fromVersion, 0);
+  assert.equal(prepared.counts.logEntries, 5);
+  assert.equal(prepared.counts.pairs, 1);
+  assert.equal(prepared.counts.scores, 4);
+  assert.equal(prepared.counts.unmatchedScores, 1);
+  assert.equal(prepared.counts.sessions, 3);
+  assert.equal(prepared.counts.customLocations, 3);
+  assert.equal(prepared.counts.timesOut, 37);
+
+  // a fresh phone: seeds only, then merge the old backup
+  const fresh = migrateMap({}, textToId, { now: NOW });
+  const merged = mergeMaps(fresh, prepared.map);
+  const hides = P(merged, KEYS.hides);
+  assert.equal(hides.find((h) => h.name === "Wetherspoons, Brockley").note, "my own note about the window seats");
+  assert.equal(hides.filter((h) => h.name === "Wetherspoons, Brockley").length, 1);
+  assert.equal(P(merged, KEYS.log).length, 5);
+  assert.equal(merged[KEYS.sessionCount], "37");
+
+  // merging twice adds nothing new
+  const twice = mergeMaps(merged, prepared.map);
+  assert.deepEqual(P(twice, KEYS.log), P(merged, KEYS.log));
+  assert.deepEqual(P(twice, KEYS.locationSessions), P(merged, KEYS.locationSessions));
+});
+
+test("backup: replace keeps a snapshot of what was there, leaves device keys alone", () => {
+  const s = new MemStorage(migrateMap(v0Fixture(), textToId, { now: NOW }));
+  s.setItem("fth-push", JSON.stringify({ enabled: true, endpoint: "https://example.invalid/x" }));
+  const before = s.dump();
+  const imported = migrateMap({}, textToId, { now: NOW });
+  applyReplace(s, imported, NOW);
+  assert.equal(s.getItem("fth-push"), before["fth-push"]);
+  const snap = JSON.parse(s.getItem(PRE_IMPORT_SNAPSHOT_KEY));
+  assert.equal(snap.data[KEYS.log], before[KEYS.log]);
+  assert.equal(s.getItem(KEYS.log), null);
+  applyMerge(s, migrateMap(v0Fixture(), textToId, { now: NOW }), NOW);
+  assert.equal(JSON.parse(s.getItem(KEYS.log)).length, 5);
+});
+
+test("colour: CIELAB round trip, grey keeps L*, shimmer threshold", () => {
+  for (const hex of ["#006b8f", "#ff2400", "#f5f5dc", "#0a0a0a", "#7fff00"]) {
+    assert.equal(labToHex(hexToLab(hex)), hex);
+    assert.ok(Math.abs(lightnessL(greyOf(hex)) - lightnessL(hex)) < 0.6);
+  }
+  assert.ok(Math.abs(lightnessL("#ffffff") - 100) < 0.01);
+  assert.ok(Math.abs(lightnessL(shiftLightness("#808080", 10)) - lightnessL("#808080") - 10) < 0.6);
+  assert.equal(SHIMMER_L_THRESHOLD, 8);
+  assert.match(advanceStatement({ name: "Scarlet", hex: "#FF2400" }, { name: "Navy", hex: "#001F5B" }), /^Scarlet tends to come forward/);
+});

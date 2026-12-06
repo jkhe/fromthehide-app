@@ -3,6 +3,7 @@
 
 import { KEYS, getArray, setJSON, formatShortDate, emit, on } from "./store.js";
 import { ALL_SHADES, SHADE_BY_NAME } from "./data.js";
+import { count } from "./usage.js";
 
 let logEntries = [];
 
@@ -23,6 +24,7 @@ export function addLogEntry(shade, note, shade2) {
   if (shade2) entry.shade2 = shade2;
   logEntries.push(entry);
   saveLogEntries();
+  count("log-entry");
   emit("log-changed");
   return entry;
 }

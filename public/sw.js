@@ -2,7 +2,7 @@
    Bump CACHE_NAME (and APP_VERSION in js/app.js) on every release: that is
    what makes the "update available, tap to reload" line appear. */
 
-var CACHE_NAME = "from-the-hide-v35";
+var CACHE_NAME = "from-the-hide-v36";
 
 var ASSETS = [
   "./",
@@ -39,6 +39,7 @@ var ASSETS = [
   "./js/light-geom.js",
   "./js/light-data.js",
   "./js/light-tracker.js",
+  "./js/usage.js",
   "./js/buildings.js",
   "./js/settings.js",
   "./js/store.js",
@@ -138,12 +139,15 @@ self.addEventListener("push", function (event) {
 self.addEventListener("notificationclick", function (event) {
   event.notification.close();
   var d = event.notification.data || {};
-  var target = new URL(d.url || "./", self.registration.scope).href;
+  var targetUrl = new URL(d.url || "./", self.registration.scope);
+  if (d.kind) targetUrl.searchParams.set("n", d.kind);
+  var target = targetUrl.href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (clients) {
       for (var i = 0; i < clients.length; i++) {
         var client = clients[i];
         if (client.url.indexOf(self.registration.scope) === 0 && "focus" in client) {
+          if (d.kind) client.postMessage({ type: "notification-tap", kind: d.kind });
           if (d.c && d.a) client.postMessage({ type: "open-pair", c: d.c, a: d.a });
           else if (d.pa && d.pb) client.postMessage({ type: "open-colour", pa: d.pa, pb: d.pb });
           else if (d.light) client.postMessage({ type: "open-light", light: d.light });

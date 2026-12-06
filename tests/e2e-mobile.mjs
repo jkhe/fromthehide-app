@@ -142,10 +142,27 @@ for (const dev of ["iPhone SE", "iPhone 13"]) {
   assert.match(await page.locator("#hide-light-body").innerText(), /Test bench/);
   assert.equal(overpassCalls, 1);
   await page.tap("#hide-light-close");
+  // USAGE: counts on this phone, shown in Settings; RESET COUNTS asks first
+  await goTo(page, "settings", "tap");
+  const usageN = (key, col) => page.locator('#settings-usage .usage-row[data-usage="' + key + '"] .usage-n').nth(col).innerText();
+  assert.ok(parseInt(await usageN("conditions", 0), 10) >= 1);
+  assert.ok(parseInt(await usageN("screen:desk", 0), 10) >= 3);
+  assert.ok(parseInt(await usageN("light-correction", 1), 10) >= 1);
+  assert.match(await page.locator("#settings-usage").innerText(), /After 4 weeks of counting/i);
+  page.once("dialog", (d) => d.dismiss());
+  await page.locator("#settings-usage button", { hasText: "RESET COUNTS" }).tap();
+  assert.ok(parseInt(await usageN("conditions", 1), 10) >= 1);
+  page.once("dialog", (d) => d.accept());
+  await page.locator("#settings-usage button", { hasText: "RESET COUNTS" }).tap();
+  assert.equal(await usageN("conditions", 1), "0");
+  await page.tap("#settings-close");
   // notification links still land: a prompt pair on FIELD, a colour pairing in the pairing view
-  await page.goto(BASE + "/?c=core-c010&a=core-a001");
+  await page.goto(BASE + "/?c=core-c010&a=core-a001&n=dayahead");
   await page.waitForSelector("#look-container-text");
   assert.equal(await view(), "view-look");
+  assert.equal(await page.evaluate(() => location.search), "");
+  const taps = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("fth-usage")).days).reduce((n, d) => n + (d["notif:dayahead"] || 0), 0));
+  assert.equal(taps, 1);
   await page.goto(BASE + "/?pa=Rust&pb=Peacock");
   await page.waitForSelector("#pairing-view.active");
   assert.deepEqual(await overlays(), ["pairing-view"]);

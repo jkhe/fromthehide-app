@@ -2390,3 +2390,19 @@ input, textarea {
   margin-bottom: 4px;
   text-transform: uppercase;
 }
+
+/* Settings > USAGE */
+.usage-table { margin: 10px 0 14px; }
+.usage-row {
+  display: grid;
+  grid-template-columns: 1fr 64px 64px;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #222;
+  font-size: 13px;
+  color: #ccc;
+}
+.usage-row .usage-n { text-align: right; font-variant-numeric: tabular-nums; }
+.usage-head { font-size: 9px; letter-spacing: 1px; color: #777; border-bottom-color: #333; }
+.usage-unused-title { margin-top: 6px; }
+.usage-unused { margin-bottom: 10px; }

@@ -13,6 +13,7 @@ import {
   readPhoto, savePhoto, allPhotos, nearestPlace, durationFromPhotos,
   hideKey, locKey, MATCH_RADIUS_M
 } from "./photos.js";
+import { count } from "./usage.js";
 
 let pending = [];
 const touched = {}; /* "locId|dateKey" -> true, for session suggestions */
@@ -89,6 +90,7 @@ async function storePhoto(p, placeKey) {
     fileName: p.fileName,
     importedAt: Date.now()
   });
+  count("photo-import");
 }
 
 async function attach(p, place) {
@@ -150,6 +152,7 @@ function applySession(sug) {
     empty.minutes = sug.minutes;
   } else {
     list.push({ id: makeId("s-"), date: sug.dateKey, minutes: sug.minutes, notes: "", instinctive: 0, considered: 0, createdAt: Date.now() });
+    count("session");
   }
   sessions[sug.locId] = list;
   setJSON(KEYS.locationSessions, sessions);

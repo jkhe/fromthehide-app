@@ -8,6 +8,7 @@ import { wireSubnav, openSheet, closeSheet } from "./nav.js";
 import { photosFor, hideKey, locKey, appleMapsUrl, parseLatLon } from "./photos.js";
 import { initPhotoImport } from "./photo-import.js";
 import { openHideLight, hideLightSummary } from "./light-tracker.js";
+import { count } from "./usage.js";
 
 let removedIds = [];
 let customLocations = [];
@@ -549,6 +550,7 @@ function saveSessionForm() {
       considered: stepVals.considered,
       createdAt: Date.now()
     });
+    count("session");
   }
   sessions[detailId] = arr;
   saveSessions();

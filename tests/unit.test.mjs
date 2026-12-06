@@ -453,3 +453,14 @@ test("backup: a hide's light tracker travels with it; observations from both pho
   const bus = hides.find((h) => h.name === "Bus stop");
   assert.deepEqual(bus.light.target, target);
 });
+
+test("every app file parses (catches a name declared twice before the browser tests)", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const dir = new URL("../public/js/", import.meta.url);
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".js")).map((f) => new URL(f, dir).pathname);
+  files.push(new URL("../public/sw.js", import.meta.url).pathname);
+  files.forEach((f) => {
+    const r = spawnSync(process.execPath, ["--check", "--input-type=module"], { input: fs.readFileSync(f, "utf8") });
+    assert.equal(r.status, 0, f + ": " + String(r.stderr).split("\n").slice(0, 5).join(" "));
+  });
+});

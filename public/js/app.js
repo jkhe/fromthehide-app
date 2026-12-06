@@ -15,9 +15,12 @@ import { initWeather } from "./weather.js";
 import { initConditionsView } from "./conditions-view.js";
 import { loadConditionSuggestions } from "./condition-tags.js";
 import { initLightTracker, openHideLight } from "./light-tracker.js";
+import { initUsage, count } from "./usage.js";
+import { onViewShown, getCurrentView } from "./nav.js";
+import { on } from "./store.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "35";
+export const APP_VERSION = "36";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {
@@ -29,12 +32,15 @@ function requestPersistence() {
 }
 
 /* A notification opens the app on /?c=&a= (prompt pair, on FIELD), /?pa=&pb= (colour
-   pairing) or /?light=<hide id> (a hide's light tracker). */
+   pairing) or /?light=<hide id> (a hide's light tracker); &n=<kind> says which kind was tapped. */
 function linkFromUrl() {
   const params = new URLSearchParams(location.search);
   const c = params.get("c"), a = params.get("a");
   const pa = params.get("pa"), pb = params.get("pb");
   const light = params.get("light");
+  const kind = params.get("n");
+  if (kind) count("notif:" + kind);
+  if (kind && !(c && a) && !(pa && pb) && !light) history.replaceState(null, "", location.pathname);
   if (!(c && a) && !(pa && pb) && !light) return null;
   history.replaceState(null, "", location.pathname);
   if (c && a) return { c: c, a: a };
@@ -66,6 +72,7 @@ function wireServiceWorker() {
   /* a notification tapped while the app is already open */
   navigator.serviceWorker.addEventListener("message", (e) => {
     const msg = e.data || {};
+    if (msg.type === "notification-tap" && msg.kind) count("notif:" + msg.kind);
     if (msg.type === "open-pair" && msg.c && msg.a) {
       switchView("look");
       showPairByIds(msg.c, msg.a);
@@ -117,6 +124,11 @@ async function start() {
   }
 
   registerViews();
+  /* usage counts (this phone only) */
+  initUsage();
+  onViewShown((key) => count("screen:" + (key === "look" ? "field" : key)));
+  on("conditions-opened", () => count("conditions"));
+  on("light-correction", () => count("light-correction"));
   initConditionsView();
   initWeather();
   initLog();
@@ -142,6 +154,7 @@ async function start() {
     switchView("locations");
     openHideLight(link.light);
   }
+  if (getCurrentView() === "look") count("screen:field");
   ensureWakeLockForLook();
 }
 

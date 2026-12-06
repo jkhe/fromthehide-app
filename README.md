@@ -85,7 +85,7 @@ gets a stable id, so photos can be linked to it) copies `fth-hides` to
 | `fth-locations-removed` | ids unticked from the list |
 | `fth-locations-custom` | `[{ id, name, section }]` (MINE) |
 | `fth-location-sessions` | `{ locationId: [{ id, date, minutes, notes, instinctive, considered, createdAt }] }` |
-| `fth-hides` | `[{ id, name, note, timestamp, locationId?, lat?, lon? }]` |
+| `fth-hides` | `[{ id, name, note, timestamp, locationId?, lat?, lon?, light? }]` (`light`: the light tracker, see below) |
 | `fth-location-geo` | `{ locationId: { lat, lon, at } }` optional positions of locations |
 | `fth-decks-enabled` | deck ids switched on |
 | `fth-prompts-retired` | `[{ id, at }]` prompts never drawn again (LOOK > ··· > RETIRE) |
@@ -94,6 +94,8 @@ gets a stable id, so photos can be linked to it) copies `fth-hides` to
 | `fth-condition-tags` | `{ decisions: { id: { tags: ["NEEDS SUN", …], at } }, later: [id] }` your condition tags (`[]` = ANY) |
 | `fth-push`, `fth-last-backup` | this device only; never taken from a backup |
 | `fth-weather` | cached forecast `{ fetchedAt, time: [ms], cloud_cover, sunshine_duration, … }`; not in backups |
+| `fth-buildings` | `{ hideId: { fetchedAt, lat, lon, buildings: [{ h, src, pts }], counts } }` OpenStreetMap outlines per set-up hide; not in backups |
+| `fth-usage` | `{ start: "YYYY-MM-DD", days: { "YYYY-MM-DD": { key: n } } }` usage counts, this phone only; in EXPORT (a merge keeps this phone's) |
 
 **Backups.** Settings > Backup > EXPORT writes `from-the-hide-backup-YYYY-MM-DD.json`
 (the share sheet on iPhone): `{ app, format, exportedAt, schemaVersion, data: { key: rawString } }`.
@@ -252,6 +254,19 @@ DESK > LOCATIONS AND HIDES > a hide's light line opens its page.
   your observations and the windows worked out on the phone for today and the next
   7 days (resent when they change, and at least every 6 hours when the app is
   opened). Never the hide's name, notes, photos or log. Settings says so.
+
+## Usage counts
+
+Counted on the phone only (`public/js/usage.js`), per London day, never sent to
+the server: opens of each FIELD and DESK screen (SETTINGS and REVIEW included),
+KEPT IT and SKIP, GO BACK shown and "opened" (FIELD seen while it was showing:
+GO BACK has nothing to tap), CONDITIONS opened, notification taps by kind (the
+service worker adds `n=<kind>` to the link, or tells an open app), hide light
+corrections, LOG entries added, location sessions added (by hand or from
+photos) and photos imported. Settings > USAGE lists the last 4 weeks and since
+the start, with the start date; after 4 weeks of counting it also lists what
+wasn't used in the last 4 weeks. RESET COUNTS asks first, then starts again from
+today.
 
 ## Prompt review and decisions
 

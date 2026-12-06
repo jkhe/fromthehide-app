@@ -6,7 +6,8 @@ import { drawPair, applyFeedback, findPrompt } from "./engine.js";
 import { getPools, getDecks } from "./decks.js";
 import { getLenses, loadSelectedLensIds, saveSelectedLensIds, activePaces } from "./lenses.js";
 import { getLogEntries, saveLogEntries, addLogEntry, entryShadeLabel } from "./log.js";
-import { ensureWakeLockForLook } from "./nav.js";
+import { ensureWakeLockForLook, getCurrentView, onViewShown } from "./nav.js";
+import { count } from "./usage.js";
 import { retire, markNotFit, exclusions } from "./curation.js";
 import { tagMap } from "./condition-tags.js";
 import { conditionsAt } from "./conditions.js";
@@ -96,6 +97,7 @@ function renderShadeLinkedText(el, text) {
 }
 
 function renderPair(container, attention) {
+  goBackShowing = false;
   currentContainerId = container.id;
   currentAttentionId = attention.id;
 
@@ -162,6 +164,7 @@ export function showPairByIds(containerId, attentionId) {
 }
 
 function renderJustWalk() {
+  goBackShowing = false;
   currentContainerId = null;
   currentAttentionId = null;
   lookBodyEl.innerHTML = '<div class="look-justwalk-text">No prompt. Just look.</div>';
@@ -182,6 +185,18 @@ function renderGoBack(entry) {
     '<div class="look-goback-tagline">Shoot it differently than last time.</div>';
 
   document.getElementById("look-goback-entry").textContent = entryText;
+  count("goback-shown");
+  goBackSeen = false;
+  goBackShowing = true;
+  if (getCurrentView() === "look") seeGoBack();
+}
+
+/* GO BACK opened: FIELD seen while it was showing (once each time) */
+let goBackShowing = false, goBackSeen = false;
+function seeGoBack() {
+  if (!goBackShowing || goBackSeen) return;
+  goBackSeen = true;
+  count("goback-opened");
 }
 
 export function renderLookInitial() {
@@ -258,6 +273,7 @@ function checkWalkedPastBanner(bannerEl) {
 
 export function initLook(opts) {
   goToShade = opts.goToShade;
+  onViewShown((key) => { if (key === "look") seeGoBack(); });
   lookBodyEl = document.getElementById("look-body");
   const lookViewEl = document.getElementById("view-look");
 
@@ -309,6 +325,7 @@ export function initLook(opts) {
       if (!currentContainerId && !currentAttentionId) return;
       const scores = applyFeedback(loadScores(), [currentContainerId, currentAttentionId], e.target.id === "feedback-keep-btn");
       setJSON(KEYS.scores, scores);
+      count(e.target.id === "feedback-keep-btn" ? "keep" : "skip");
       flash(e.target);
     }
   });

@@ -132,6 +132,8 @@ const oldPush = {
     await page.locator('#settings-notifications button[aria-label="Conditions change notifications"]').tap();
     await page.waitForFunction(() => document.querySelector('#settings-notifications button[aria-label="Conditions change notifications"]').getAttribute("aria-pressed") === "false");
     assert.deepEqual(posted[posted.length - 1].settings.change, { enabled: false });
+    /* usage counts never go to the server */
+    assert.equal(JSON.stringify(posted).indexOf("screen:"), -1);
   });
 
   await step("notifications: no page errors", async () => assert.deepEqual(errors, []));

@@ -1,6 +1,6 @@
 /* SETTINGS: lenses, decks, notifications, backup. */
 
-import { KEYS, getRaw, setRaw, allFthKeys, formatShortDate, on } from "./store.js";
+import { KEYS, getRaw, setRaw, allFthKeys, formatShortDate, formatDateKey, on } from "./store.js";
 import { getLenses, saveLenses, defaultPace, newLensId } from "./lenses.js";
 import { lensMeta } from "./lens.js";
 import { getDecks, enabledDeckIds, setDeckEnabled } from "./decks.js";
@@ -16,6 +16,7 @@ import {
   lightSettings, syncLightIfDue
 } from "./push.js";
 import { setUpHides } from "./light-data.js";
+import { count, usageSummary, resetUsage, USAGE_ITEMS, USAGE_WEEKS } from "./usage.js";
 import { openSheet, closeSheet, registerDeskAction } from "./nav.js";
 import { randomSummary } from "./notify-settings.js";
 
@@ -227,6 +228,7 @@ function renderReviewRow(listEl) {
 let reviewMode = "flagged";
 
 function openReview() {
+  count("screen:review");
   renderReview();
   openSheet(document.getElementById("review"));
 }
@@ -704,6 +706,43 @@ function renderNotifications(message) {
 }
 
 /* ---------- BACKUP ---------- */
+/* USAGE: counts on this phone, the last 4 weeks and since the start */
+function renderUsage(message) {
+  const box = document.getElementById("settings-usage");
+  box.innerHTML = "";
+  const u = usageSummary();
+  box.appendChild(el("div", "settings-note", "Counted on this phone only, never sent to the server. Included in EXPORT. Counting since " + formatDateKey(u.start) + "."));
+  const table = el("div", "usage-table");
+  const head = el("div", "usage-row usage-head");
+  head.appendChild(el("span", "usage-name", ""));
+  head.appendChild(el("span", "usage-n", "LAST " + USAGE_WEEKS + " WEEKS"));
+  head.appendChild(el("span", "usage-n", "SINCE THE START"));
+  table.appendChild(head);
+  USAGE_ITEMS.forEach(([key, label]) => {
+    const row = el("div", "usage-row");
+    row.dataset.usage = key;
+    row.appendChild(el("span", "usage-name", label));
+    row.appendChild(el("span", "usage-n", String(u.recent[key] || 0)));
+    row.appendChild(el("span", "usage-n", String(u.total[key] || 0)));
+    table.appendChild(row);
+  });
+  box.appendChild(table);
+  if (u.unused === null) {
+    box.appendChild(el("div", "settings-note usage-unused", "After " + USAGE_WEEKS + " weeks of counting (from " + formatDateKey(addDays(u.start, USAGE_WEEKS * 7)) + ") this lists what you haven't used."));
+  } else {
+    box.appendChild(el("div", "field-label usage-unused-title", "Not used in the last " + USAGE_WEEKS + " weeks:"));
+    box.appendChild(el("div", "settings-note usage-unused", u.unused.length ? u.unused.join(", ") + "." : "Nothing: everything was used."));
+  }
+  const reset = el("button", "locations-link-btn", "RESET COUNTS");
+  reset.addEventListener("click", () => {
+    if (!window.confirm("Reset all usage counts? Counting starts again from today. This can't be undone.")) return;
+    resetUsage();
+    renderUsage("Counts reset.");
+  });
+  box.appendChild(reset);
+  if (message) box.appendChild(el("div", "status-line", message));
+}
+
 function renderLastBackup() {
   const ts = parseInt(getRaw(KEYS.lastBackup), 10);
   document.getElementById("last-backup").textContent =
@@ -822,6 +861,8 @@ function wireBackup() {
 export function initSettings(version) {
   const sheet = document.getElementById("settings");
   registerDeskAction("settings", () => {
+    count("screen:settings");
+    renderUsage();
     renderLensList();
     renderDecks();
     renderNotifications();

@@ -78,6 +78,20 @@ for (const dev of ["iPhone SE", "iPhone 13"]) {
     await page.tap(close);
     assert.deepEqual(await overlays(), []); assert.equal(await view(), "view-desk");
   }
+  // REVIEW > CONDITION TAGS: one prompt at a time, suggestion shown, ANY replaces it
+  await goTo(page, "review", "tap");
+  await page.tap('[data-reviewmode="conditions"]');
+  assert.match(await page.locator("#review-body").innerText(), /0 of 264 tagged · suggested: 0 of 12/);
+  assert.match(await page.locator("#review-body .review-text").innerText(), /screen be the only light source/);
+  assert.equal(await page.getAttribute('.cond-tag-toggle[data-tag="NEEDS DARK"]', "aria-pressed"), "true");
+  await page.tap('.cond-tag-toggle[data-tag="MIST"]');
+  await page.locator("#review-body .review-buttons button", { hasText: "SAVE" }).tap();
+  assert.match(await page.locator("#review-body").innerText(), /1 of 264 tagged/);
+  await page.locator("#review-body .review-buttons button", { hasText: "ANY" }).tap();
+  const tagState = await page.evaluate(() => JSON.parse(localStorage.getItem("fth-condition-tags")).decisions);
+  assert.deepEqual(tagState["core-c023"].tags, ["NEEDS DARK", "MIST"]);
+  assert.deepEqual(tagState["core-c103"].tags, []);
+  await page.tap("#review-close");
   await goTo(page, "field", "tap");
   assert.equal(await view(), "view-look");
   // notification links still land: a prompt pair on FIELD, a colour pairing in the pairing view

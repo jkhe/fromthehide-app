@@ -13,9 +13,10 @@ import { loadReview } from "./review.js";
 import { registerViews, switchView, ensureWakeLockForLook } from "./nav.js";
 import { initWeather } from "./weather.js";
 import { initConditionsView } from "./conditions-view.js";
+import { loadConditionSuggestions } from "./condition-tags.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "32";
+export const APP_VERSION = "33";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {
@@ -95,7 +96,7 @@ async function start() {
     decks = [];
   }
 
-  await loadReview();
+  await Promise.all([loadReview(), loadConditionSuggestions()]);
 
   /* Only migrate once the decks are known: score ids come from them. */
   if (decks.length > 0) {

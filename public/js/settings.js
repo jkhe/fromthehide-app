@@ -7,6 +7,8 @@ import { getDecks, enabledDeckIds, setDeckEnabled } from "./decks.js";
 import { textToIdMap, findPrompt } from "./engine.js";
 import { getRetired, getNotFit, restoreRetired, restoreNotFit, isRetired } from "./curation.js";
 import { queue, progress, flagsFor, keep, retireFromReview, later, decisionsJson } from "./review.js";
+import * as tagsQ from "./condition-tags.js";
+import { CONDITION_TAGS } from "./engine.js";
 import { exportToFile, prepareImport, applyMerge, applyReplace } from "./backup.js";
 import {
   DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
@@ -196,7 +198,7 @@ function renderDecks() {
     listEl.appendChild(row);
   });
   if (enabled.length === 0) {
-    listEl.appendChild(el("div", "status-line", "No decks on: LOOK has nothing to draw from."));
+    listEl.appendChild(el("div", "status-line", "No decks on: FIELD has nothing to draw from."));
   }
   renderReviewRow(listEl);
   renderCuration(listEl);
@@ -219,18 +221,87 @@ function renderReviewRow(listEl) {
   listEl.appendChild(row);
 }
 
+/* REVIEW has two queues: FLAGGED prompts (KEEP / RETIRE / LATER) and CONDITION TAGS */
+let reviewMode = "flagged";
+
 function openReview() {
   renderReview();
   openSheet(document.getElementById("review"));
 }
 
+function reviewTabs(body) {
+  const tabs = el("nav", "colour-subnav review-tabs");
+  [["flagged", "FLAGGED"], ["conditions", "CONDITION TAGS"]].forEach(([key, label]) => {
+    const b = el("button", "subnav-btn" + (reviewMode === key ? " active" : ""), label);
+    b.dataset.reviewmode = key;
+    b.addEventListener("click", () => { reviewMode = key; renderReview(); });
+    tabs.appendChild(b);
+  });
+  body.appendChild(tabs);
+}
+
+function renderConditionTags(body, message) {
+  const decks = getDecks();
+  const textOf = (id) => { const pr = findPrompt(decks, id); return pr ? pr.text : id; };
+  const p = tagsQ.progress();
+  body.appendChild(el("div", "review-progress", p.decided + " of " + p.total + " tagged · suggested: " + p.suggestedDecided + " of " + p.suggestedTotal));
+  const q = tagsQ.queue();
+  if (!q.length) {
+    body.appendChild(el("div", "review-text", "Every prompt has its condition tags."));
+    return;
+  }
+  const id = q[0];
+  const start = tagsQ.startingTags(id);
+  body.appendChild(el("div", "settings-row-meta review-kind", promptKind(id)));
+  body.appendChild(el("div", "review-text", textOf(id)));
+  const sugText = start.from === "suggested"
+    ? "Suggested: " + start.tags.join(", ") + " (from \u201c" + start.why + "\u201d)."
+    : start.from === "deck" ? "From the deck file: " + (start.tags.join(", ") || "ANY") + "."
+    : "No suggestion: ANY, drawn in any conditions.";
+  body.appendChild(el("div", "review-reason cond-suggestion", sugText));
+
+  const picked = start.tags.slice();
+  const toggles = el("div", "cond-tag-toggles");
+  CONDITION_TAGS.forEach((tag) => {
+    const b = el("button", "pv-toggle cond-tag-toggle", tag);
+    b.type = "button";
+    b.dataset.tag = tag;
+    b.setAttribute("aria-pressed", picked.indexOf(tag) !== -1 ? "true" : "false");
+    b.addEventListener("click", () => {
+      const i = picked.indexOf(tag);
+      if (i === -1) picked.push(tag); else picked.splice(i, 1);
+      b.setAttribute("aria-pressed", i === -1 ? "true" : "false");
+    });
+    toggles.appendChild(b);
+  });
+  body.appendChild(toggles);
+  body.appendChild(el("div", "settings-note cond-tag-help", "NEEDS SUN: direct sun. NEEDS DARK: after sunset. LOW SUN: the sun low in the sky. WET: raining or just rained. MIST: mist or fog. ANY: no tags, drawn in any conditions."));
+
+  const buttons = el("div", "review-buttons");
+  const act = (label, fn, note) => {
+    const b = el("button", "log-add-btn", label);
+    b.addEventListener("click", () => { fn(); syncDecks(); renderReview(note); });
+    buttons.appendChild(b);
+  };
+  act("SAVE", () => tagsQ.choose(id, picked), "Saved.");
+  act("ANY", () => tagsQ.choose(id, []), "Saved as ANY.");
+  act("LATER", () => tagsQ.later(id), "Moved to the end.");
+  body.appendChild(buttons);
+  body.appendChild(el("div", "status-line", message || ""));
+}
+
 function renderReview(message) {
   const body = document.getElementById("review-body");
   body.innerHTML = "";
+  body.appendChild(el("div", "family-label", "REVIEW"));
+  reviewTabs(body);
+  if (reviewMode === "conditions") {
+    renderConditionTags(body, message);
+    return;
+  }
   const decks = getDecks();
   const textOf = (id) => { const pr = findPrompt(decks, id); return pr ? pr.text : id; };
   const p = progress();
-  body.appendChild(el("div", "family-label", "REVIEW"));
   body.appendChild(el("div", "review-progress", p.reviewed + " of " + p.total + " reviewed"));
 
   const q = queue();
@@ -287,7 +358,7 @@ function renderCopyDecisions(listEl) {
       ta.select();
     }
   });
-  box.appendChild(el("div", "settings-note", "Your retired prompts, doesn't-fit pairs and review decisions, as JSON."));
+  box.appendChild(el("div", "settings-note", "Your retired prompts, doesn't-fit pairs, review decisions and condition tags, as JSON."));
   box.appendChild(btn);
   box.appendChild(status);
   box.appendChild(fallback);
@@ -309,7 +380,7 @@ function renderCuration(listEl) {
   const retired = getRetired().slice().reverse();
   const rBox = el("div", "curation-block");
   rBox.appendChild(el("div", "field-label curation-title", "retired (" + retired.length + ")"));
-  if (!retired.length) rBox.appendChild(el("div", "settings-note", "None. Retire a prompt from LOOK with the ··· button."));
+  if (!retired.length) rBox.appendChild(el("div", "settings-note", "None. Retire a prompt from FIELD with the ··· button."));
   retired.forEach((r) => {
     const row = el("div", "settings-row curation-row");
     const main = el("div", "settings-row-main");
@@ -327,7 +398,7 @@ function renderCuration(listEl) {
   const notFit = getNotFit().slice().reverse();
   const nBox = el("div", "curation-block");
   nBox.appendChild(el("div", "field-label curation-title", "doesn't fit (" + notFit.length + ")"));
-  if (!notFit.length) nBox.appendChild(el("div", "settings-note", "None. Mark a pair from LOOK with the ··· button."));
+  if (!notFit.length) nBox.appendChild(el("div", "settings-note", "None. Mark a pair from FIELD with the ··· button."));
   notFit.forEach((p) => {
     const row = el("div", "settings-row curation-row");
     const main = el("div", "settings-row-main");

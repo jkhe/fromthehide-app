@@ -1,5 +1,6 @@
 {
   "decks": [
-    { "id": "core", "title": "Core", "defaultEnabled": true }
+    { "id": "core", "title": "Core", "defaultEnabled": true },
+    { "id": "weather", "title": "Weather", "defaultEnabled": true }
   ]
 }

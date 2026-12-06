@@ -8,6 +8,9 @@ import { getLenses, loadSelectedLensIds, saveSelectedLensIds, activePaces } from
 import { getLogEntries, saveLogEntries, addLogEntry, entryShadeLabel } from "./log.js";
 import { ensureWakeLockForLook } from "./nav.js";
 import { retire, markNotFit, exclusions } from "./curation.js";
+import { tagMap } from "./condition-tags.js";
+import { conditionsAt } from "./conditions.js";
+import { getWeather } from "./weather.js";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -110,6 +113,7 @@ function renderPair(container, attention) {
     '<button class="look-more-item" data-curate="retire-attention">retire attention</button>' +
     '<button class="look-more-item" data-curate="not-fit">doesn\'t fit</button>' +
     '</div>' +
+    '<div class="look-cond-note" id="look-cond-note"></div>' +
     '<div class="look-note" id="look-note"></div>';
 
   renderShadeLinkedText(document.getElementById("look-container-text"), container.text);
@@ -122,6 +126,11 @@ function renderNoDecks() {
   lookBodyEl.innerHTML = '<div class="look-justwalk-text">No decks switched on. Turn one on in settings.</div>';
 }
 
+/* the conditions this hour (from the cached forecast and the sun), for the draw */
+export function currentConditions(now) {
+  return conditionsAt(getWeather(), now || Date.now());
+}
+
 export function renderWheelPair() {
   const pair = drawPair(getPools(), {
     activePaces: activePaces(),
@@ -129,13 +138,17 @@ export function renderWheelPair() {
     scores: loadScores(),
     exclusions: exclusions(),
     recentC: recentContainerIds,
-    recentA: recentAttentionIds
+    recentA: recentAttentionIds,
+    conditions: currentConditions(),
+    conditionTags: tagMap()
   });
   if (!pair) {
     renderNoDecks();
     return;
   }
   renderPair(pair.container, pair.attention);
+  const noteEl = document.getElementById("look-cond-note");
+  if (noteEl) noteEl.textContent = pair.note || "";
 }
 
 /* Open LOOK on a specific pair (from a notification tap). */

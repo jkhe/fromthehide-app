@@ -44,7 +44,7 @@ test("migration v0 -> v1 keeps every piece of data", () => {
   const before = v0Fixture();
   const after = migrateMap(before, textToId, { now: NOW });
 
-  assert.equal(after[SCHEMA_KEY], "4");
+  assert.equal(after[SCHEMA_KEY], "5");
 
   // snapshot of the untouched originals
   const snap = P(after, SNAPSHOT_KEY);
@@ -98,7 +98,7 @@ test("migration v0 -> v1 keeps every piece of data", () => {
   assert.ok(hides.find((h) => h.name === "Lewisham bus garage"));
   assert.equal(hides.length, 2 + SEED_HIDES.length - 1);
 
-  assert.deepEqual(P(after, KEYS.decksEnabled), ["core"]);
+  assert.deepEqual(P(after, KEYS.decksEnabled), ["core", "weather"]);
 });
 
 test("migration is idempotent and safe to re-run after an interruption", () => {
@@ -120,7 +120,7 @@ test("migration on a real Storage object writes version last and touches nothing
   const res = migrateLocalStorage(s, textToId);
   assert.equal(res.migrated, true);
   assert.equal(s.getItem("unrelated-key"), "keep me");
-  assert.equal(s.getItem(SCHEMA_KEY), "4");
+  assert.equal(s.getItem(SCHEMA_KEY), "5");
   assert.equal(migrateLocalStorage(s, textToId).migrated, false);
 });
 
@@ -229,7 +229,7 @@ test("v1 -> v2 removes the sold Sigma 45mm and keeps a snapshot", () => {
     [KEYS.log]: JSON.stringify([{ shade: "Rust", note: "n", timestamp: 1, returned: false }])
   };
   const after = migrateMap(v1, textToId, { now: NOW });
-  assert.equal(after[SCHEMA_KEY], "4");
+  assert.equal(after[SCHEMA_KEY], "5");
   assert.deepEqual(P(after, KEYS.lenses).map((l) => l.id), ["ricoh-28", "mine-1"]);
   assert.deepEqual(P(after, KEYS.lensesToday), ["mine-1"]);
   assert.equal(after[KEYS.log], v1[KEYS.log]); // nothing else touched
@@ -250,7 +250,7 @@ test("v2 -> v3 keeps on/off, min, max and kinds, applies the new windows, snapsh
     random: { enabled: true, min: 2, max: 4, start: "09:00", end: "19:00", kinds: ["colour"] } };
   const v2 = { [SCHEMA_KEY]: "2", [KEYS.push]: JSON.stringify(push), [KEYS.log]: JSON.stringify([{ shade: "Rust", note: "", timestamp: 1, returned: false }]) };
   const after = migrateMap(v2, textToId, { now: NOW });
-  assert.equal(after[SCHEMA_KEY], "4");
+  assert.equal(after[SCHEMA_KEY], "5");
   const p = JSON.parse(after[KEYS.push]);
   assert.equal(p.endpoint, push.endpoint);
   assert.deepEqual(p.weekly, push.weekly);
@@ -266,7 +266,7 @@ test("v2 -> v3 keeps on/off, min, max and kinds, applies the new windows, snapsh
   assert.equal(JSON.parse(after["fth-pre-v3-snapshot"]).data[KEYS.push], v2[KEYS.push]);
   // a phone that never turned notifications on: nothing to change, no snapshot
   const plain = migrateMap({ [SCHEMA_KEY]: "2" }, textToId, { now: NOW });
-  assert.equal(plain[SCHEMA_KEY], "4");
+  assert.equal(plain[SCHEMA_KEY], "5");
   assert.equal(plain["fth-pre-v3-snapshot"], undefined);
   assert.equal(plain[KEYS.push], undefined);
 });
@@ -406,4 +406,31 @@ test("offline: every app file under public/js and public/decks is precached by t
     const rel = "./" + f.slice(root.length + 1);
     assert.ok(sw.indexOf('"' + rel + '"') !== -1, rel + " is not in ASSETS in sw.js");
   });
+});
+
+test("v4 -> v5 switches the Weather deck on, snapshot first, nothing else changes", () => {
+  const before = { "fth-schema-version": "4", "fth-decks-enabled": '["core"]', "fth-fieldlog": "[]" };
+  const after = migrateMap(before, textToId, { now: NOW });
+  assert.equal(after[SCHEMA_KEY], "5");
+  assert.deepEqual(P(after, KEYS.decksEnabled), ["core", "weather"]);
+  assert.deepEqual(P(after, "fth-pre-v5-snapshot").data, { "fth-decks-enabled": '["core"]' });
+  assert.equal(after["fth-fieldlog"], "[]");
+  /* core switched off stays off; weather already on is left alone */
+  const off = migrateMap({ "fth-schema-version": "4", "fth-decks-enabled": "[]" }, textToId, { now: NOW });
+  assert.deepEqual(P(off, KEYS.decksEnabled), ["weather"]);
+  const on = migrateMap({ "fth-schema-version": "4", "fth-decks-enabled": '["weather","core"]' }, textToId, { now: NOW });
+  assert.equal(on[KEYS.decksEnabled], '["weather","core"]');
+  assert.equal(on["fth-pre-v5-snapshot"], undefined);
+});
+
+test("backup: condition tag choices merge, this phone's choice wins; the weather cache is never exported", () => {
+  const local = { "fth-condition-tags": JSON.stringify({ decisions: { "core-c103": { tags: [], at: 2 } }, later: [] }) };
+  const imported = { "fth-condition-tags": JSON.stringify({ decisions: { "core-c103": { tags: ["NEEDS SUN"], at: 1 }, "core-c104": { tags: ["NEEDS SUN"], at: 1 } }, later: ["core-a001"] }) };
+  const m = JSON.parse(mergeMaps(local, imported)["fth-condition-tags"]);
+  assert.deepEqual(m.decisions["core-c103"].tags, []);
+  assert.deepEqual(m.decisions["core-c104"].tags, ["NEEDS SUN"]);
+  assert.deepEqual(m.later, ["core-a001"]);
+  const b = buildBackup({ "fth-weather": "{}", "fth-fieldlog": "[]" }, NOW);
+  assert.equal(b.data["fth-weather"], undefined);
+  assert.equal(b.data["fth-fieldlog"], "[]");
 });

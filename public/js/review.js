@@ -7,6 +7,7 @@ import { KEYS, getJSON, setJSON, emit } from "./store.js";
 import { retire, getRetired, getNotFit } from "./curation.js";
 import { findPrompt } from "./engine.js";
 import { getDecks } from "./decks.js";
+import { conditionDecisions } from "./condition-tags.js";
 
 let flags = [];
 
@@ -98,7 +99,7 @@ export function decisionsJson(now) {
     app: "from.the.hide",
     kind: "prompt-decisions",
     exportedAt: new Date(now || Date.now()).toISOString(),
-    note: "Decisions made on the phone. Retired prompts are never drawn; doesn't-fit pairs are never drawn together. Deck files have not been changed.",
+    note: "Decisions made on the phone. Retired prompts are never drawn; doesn't-fit pairs are never drawn together. conditionTags are the condition tags you chose (ANY = drawn in any conditions), with what was suggested. Deck files have not been changed.",
     retired: getRetired().map((r) => ({ id: r.id, text: text(r.id), at: new Date(r.at).toISOString() })),
     doesntFit: getNotFit().map((n) => ({
       container: { id: n.c, text: text(n.c) },
@@ -111,6 +112,7 @@ export function decisionsJson(now) {
       kept: decided("keep"),
       retired: decided("retire"),
       later: s.later.filter((id) => !s.decisions[id])
-    }
+    },
+    conditionTags: conditionDecisions()
   }, null, 2);
 }

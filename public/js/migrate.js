@@ -9,17 +9,19 @@
    Version 3 = random notifications: one window for every day becomes day
                switches plus WEEKDAYS and WEEKENDS windows.
    Version 4 = every hide gets a permanent id, so photos and a position can
-               be attached to it. */
+               be attached to it.
+   Version 5 = the new (empty) Weather deck is switched on. */
 
 import { SHADE_BY_NAME, SEED_LENSES, LENS_RENAME_MAP, SEED_HIDES } from "./data.js";
 import { DEFAULT_RANDOM, copyRandom } from "./notify-settings.js";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 export const SCHEMA_KEY = "fth-schema-version";
 export const SNAPSHOT_KEY = "fth-pre-v1-snapshot";
 export const SNAPSHOT_V2_KEY = "fth-pre-v2-snapshot";
 export const SNAPSHOT_V3_KEY = "fth-pre-v3-snapshot";
 export const SNAPSHOT_V4_KEY = "fth-pre-v4-snapshot";
+export const SNAPSHOT_V5_KEY = "fth-pre-v5-snapshot";
 export const REMOVED_LENS_IDS = ["sigma-45"];
 
 export const KEYS = {
@@ -43,7 +45,8 @@ export const KEYS = {
   notFit: "fth-pairs-notfit",
   review: "fth-review",
   locationGeo: "fth-location-geo",
-  weather: "fth-weather"
+  weather: "fth-weather",
+  conditionTags: "fth-condition-tags"
 };
 
 function parse(raw, fallback) {
@@ -275,6 +278,22 @@ function migrate3to4(map, opts) {
   return out;
 }
 
+/* v4 -> v5: switch the Weather deck on (it starts empty; its prompts are added to the deck
+   file later). fth-decks-enabled is copied to fth-pre-v5-snapshot first. Nothing else changes. */
+function migrate4to5(map, opts) {
+  const out = Object.assign({}, map);
+  const enabled = parse(map[KEYS.decksEnabled], null);
+  const list = Array.isArray(enabled) ? enabled.filter((x) => typeof x === "string") : ["core"];
+  if (list.indexOf("weather") === -1) {
+    if (opts.snapshot && out[SNAPSHOT_V5_KEY] === undefined) {
+      out[SNAPSHOT_V5_KEY] = JSON.stringify({ takenAt: opts.now, data: { [KEYS.decksEnabled]: map[KEYS.decksEnabled] === undefined ? null : map[KEYS.decksEnabled] } });
+    }
+    out[KEYS.decksEnabled] = JSON.stringify(list.concat(["weather"]));
+  }
+  out[SCHEMA_KEY] = "5";
+  return out;
+}
+
 /* Run every pending migration. Returns a new map; never mutates the input. */
 export function migrateMap(map, textToId, opts) {
   const o = Object.assign({ now: Date.now(), snapshot: true }, opts || {});
@@ -295,6 +314,10 @@ export function migrateMap(map, textToId, opts) {
   if (v < 4) {
     current = migrate3to4(current, o);
     v = 4;
+  }
+  if (v < 5) {
+    current = migrate4to5(current, o);
+    v = 5;
   }
   return current;
 }

@@ -119,7 +119,7 @@ test("v3 -> v4 gives every hide a stable id, snapshot first, nothing else touche
   ];
   const v3 = { [SCHEMA_KEY]: "3", [KEYS.hides]: JSON.stringify(hides), [KEYS.log]: "[]" };
   const after = migrateMap(v3, textToId, { now: 5 });
-  assert.equal(after[SCHEMA_KEY], "4");
+  assert.equal(after[SCHEMA_KEY], "5"); /* then v5 runs too */
   const out = JSON.parse(after[KEYS.hides]);
   assert.equal(out.length, 3);
   assert.equal(out[0].id, "h-1700000000000-0");

@@ -1,0 +1,14 @@
+{
+ "core-c023": { "tags": [ "NEEDS DARK" ], "suggested": true, "why": "only light source" },
+ "core-c103": { "tags": [ "NEEDS SUN" ], "suggested": true, "why": "shadow" },
+ "core-c104": { "tags": [ "NEEDS SUN" ], "suggested": true, "why": "into the light" },
+ "core-c106": { "tags": [ "LOW SUN" ], "suggested": true, "why": "gives up for the day" },
+ "core-c148": { "tags": [ "NEEDS SUN" ], "suggested": true, "why": "shadow" },
+ "core-c157": { "tags": [ "NEEDS SUN" ], "suggested": true, "why": "shadow" },
+ "core-a012": { "tags": [ "NEEDS DARK" ], "suggested": true, "why": "dark around it" },
+ "core-a055": { "tags": [ "NEEDS SUN" ], "suggested": true, "why": "shadow" },
+ "core-a056": { "tags": [ "LOW SUN" ], "suggested": true, "why": "leftover light" },
+ "core-a057": { "tags": [ "NEEDS DARK" ], "suggested": true, "why": "still lit when everything else has gone" },
+ "core-a058": { "tags": [ "NEEDS SUN" ], "suggested": true, "why": "shadow" },
+ "core-a090": { "tags": [ "NEEDS SUN" ], "suggested": true, "why": "highlight, not the shadow" }
+}

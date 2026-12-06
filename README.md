@@ -40,10 +40,13 @@ public/                  the app (served as static files)
     notify-settings.js   notification defaults and summary (shared with the server)
     curation.js          RETIRE and DOESN'T FIT (stored by prompt id)
     review.js            REVIEW of flagged prompts, COPY DECISIONS
+    condition-tags.js    condition tags: suggestions, your choices (REVIEW > CONDITION TAGS), sync
     data.js              shades, location lists, seed lenses and hides
   decks/index.json       which decks exist
   decks/core.json        every original prompt, verbatim, with stable ids
   decks/review.json      the flags from PROMPT_REVIEW.md, as data (built by scripts/build-review.mjs)
+  decks/weather.json     the Weather deck: empty until you write its prompts
+  decks/core-conditions.json  SUGGESTED condition tags for Core prompts (built by scripts/build-conditions.mjs)
   sw.js                  service worker: precache, update line, push display
   manifest.json, icons/, _headers
 worker/                  the server (Cloudflare Worker)
@@ -55,18 +58,20 @@ netlify.toml             tells Netlify to publish legacy/
 tests/                   unit, server and browser tests
 PROMPT_REVIEW.md         flagged prompts (prompts themselves unchanged)
 scripts/build-review.mjs turns PROMPT_REVIEW.md into public/decks/review.json
+scripts/build-conditions.mjs suggests condition tags from Core's wording (public/decks/core-conditions.json)
 ```
 
 ## Stored data
 
 Everything lives in `localStorage` under `fth-` keys, versioned by
-`fth-schema-version` (currently `4`). On load, `migrate.js` upgrades older
+`fth-schema-version` (currently `5`). On load, `migrate.js` upgrades older
 data in place. Before the first migration it saves an untouched copy of every
 `fth-` key in `fth-pre-v1-snapshot`; version 2 (Sigma 45mm removed) copies the
 two lens keys to `fth-pre-v2-snapshot` first; version 3 (notification days and
 windows) copies `fth-push` to `fth-pre-v3-snapshot` first; version 4 (every hide
 gets a stable id, so photos can be linked to it) copies `fth-hides` to
-`fth-pre-v4-snapshot` first. Import does the same in `fth-pre-import-snapshot`.
+`fth-pre-v4-snapshot` first; version 5 (the Weather deck switched on) copies
+`fth-decks-enabled` to `fth-pre-v5-snapshot` first. Import does the same in `fth-pre-import-snapshot`.
 
 | Key | Contents |
 |---|---|
@@ -86,6 +91,7 @@ gets a stable id, so photos can be linked to it) copies `fth-hides` to
 | `fth-prompts-retired` | `[{ id, at }]` prompts never drawn again (LOOK > ··· > RETIRE) |
 | `fth-pairs-notfit` | `[{ c, a, at }]` container + attention pairs never drawn together (DOESN'T FIT) |
 | `fth-review` | `{ decisions: { id: { d: "keep"/"retire", at } }, later: [id] }` prompt REVIEW |
+| `fth-condition-tags` | `{ decisions: { id: { tags: ["NEEDS SUN", …], at } }, later: [id] }` your condition tags (`[]` = ANY) |
 | `fth-push`, `fth-last-backup` | this device only; never taken from a backup |
 | `fth-weather` | cached forecast `{ fetchedAt, time: [ms], cloud_cover, sunshine_duration, … }`; not in backups |
 
@@ -124,6 +130,13 @@ duration you typed is never changed. "open in Maps" links go to
   "lensContainers": [{ "id": "core-l01", "text": "…" }]
 }
 ```
+
+- `conditions` (optional, any prompt): the conditions it is for, e.g.
+  `{ "id": "weather-c001", "text": "…", "pace": "any", "axis": "veil", "conditions": ["WET"] }`.
+  Tags: `NEEDS SUN`, `NEEDS DARK`, `LOW SUN`, `WET`, `MIST`. Leave it out (or `[]`) for ANY.
+  Core has no `conditions` fields: its tags are suggested in `decks/core-conditions.json`
+  and chosen on the phone. A deck's own field beats a suggestion; your choice in
+  REVIEW > CONDITION TAGS beats both.
 
 - Ids are permanent: scores are stored against them. Never reuse or renumber
   an id; add new ones at the end.
@@ -171,6 +184,34 @@ days hour by hour.
   Open-Meteo's sums (sunshine, rain) cover the hour before their timestamp, so the hour
   13:00-14:00 reads the 14:00 row; cloud cover and visibility are read at 13:00.
   Without a forecast, DARK and LOW SUN still come from the sun.
+
+## Prompts that follow the conditions
+
+The draw on FIELD (and in notifications) uses the conditions of this hour
+(`conditionsAt`: the cached forecast, with DARK and LOW SUN from the sun at this
+minute). Rules in `judgeConditions` in `public/js/engine.js`:
+
+- FLAT: NEEDS SUN and LOW SUN prompts are left out.
+- SUN or BROKEN: everything, NEEDS SUN weighted x2 (`SUN_WEIGHT`). LOW SUN prompts
+  only while the sun is low (x2, `LOW_SUN_WEIGHT`).
+- DARK: NEEDS DARK weighted x3 (`DARK_WEIGHT`); ANY still drawn; no sun prompts.
+  NEEDS DARK prompts are only drawn after dark.
+- RAIN or JUST RAINED: WET prompts x3 (`WET_WEIGHT`). MIST: MIST prompts x3
+  (`MIST_WEIGHT`). WET and MIST prompts are only ever drawn in those conditions.
+- No forecast: drawn as before (NEEDS SUN included, no extra weight), never a WET or
+  MIST prompt; DARK and LOW SUN still apply because they come from the sun.
+- Several tags on one prompt must all be met; their weights multiply with the
+  kept it / skip weight. Pace, scores, cooldown, RETIRED and DOESN'T FIT are unchanged.
+- If the light rules ever left nothing to draw they are relaxed; WET and MIST never are.
+- A small line under the prompt says when the conditions changed the draw, e.g.
+  "Raining: wet prompts first." or "Flat light: sun prompts left out."
+
+Suggested tags (`node scripts/build-conditions.mjs`) come from words such as shadow,
+sun, silhouette, into the light (NEEDS SUN), night, only light source, still lit when
+everything else has gone (NEEDS DARK), gives up for the day, leftover light (LOW SUN).
+12 Core prompts get a suggestion; none is WET or MIST. REVIEW > CONDITION TAGS goes
+through every prompt, suggested ones first, with SAVE, ANY and LATER; COPY DECISIONS
+includes the choices.
 
 ## Prompt review and decisions
 

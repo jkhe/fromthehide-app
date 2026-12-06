@@ -66,7 +66,7 @@ const oldPush = {
 
   await step("notifications: old settings migrate to day switches and two windows", async () => {
     const s = await page.evaluate(() => ({ v: localStorage.getItem("fth-schema-version"), push: JSON.parse(localStorage.getItem("fth-push")), snap: !!localStorage.getItem("fth-pre-v3-snapshot") }));
-    assert.equal(s.v, "4");
+    assert.equal(s.v, "5");
     assert.ok(s.snap);
     assert.deepEqual(s.push.random.kinds, ["pair"]);
     assert.deepEqual(s.push.random.weekday, { start: "16:30", end: "19:00" });

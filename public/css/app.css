@@ -2142,3 +2142,43 @@ input, textarea {
   border-top: 1px solid #1a1a1a;
   padding-top: 16px;
 }
+
+/* ---------- conditions in the draw ---------- */
+.look-cond-note {
+  margin-top: 14px;
+  min-height: 14px;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  color: #8a8a8a;
+}
+
+.look-cond-note:empty {
+  display: none;
+}
+
+.review-tabs {
+  margin: 4px 0 14px;
+  padding: 0;
+}
+
+.cond-suggestion {
+  margin-bottom: 14px;
+}
+
+.cond-tag-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.cond-tag-toggle {
+  flex: 1 1 40%;
+  min-height: 40px;
+  padding: 12px 8px;
+}
+
+.cond-tag-help {
+  font-size: 11px;
+  color: #777;
+}

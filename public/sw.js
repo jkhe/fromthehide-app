@@ -2,7 +2,7 @@
    Bump CACHE_NAME (and APP_VERSION in js/app.js) on every release: that is
    what makes the "update available, tap to reload" line appear. */
 
-var CACHE_NAME = "from-the-hide-v32";
+var CACHE_NAME = "from-the-hide-v33";
 
 var ASSETS = [
   "./",
@@ -35,11 +35,14 @@ var ASSETS = [
   "./js/conditions.js",
   "./js/conditions-view.js",
   "./js/weather.js",
+  "./js/condition-tags.js",
   "./js/settings.js",
   "./js/store.js",
   "./decks/index.json",
   "./decks/core.json",
-  "./decks/review.json"
+  "./decks/review.json",
+  "./decks/weather.json",
+  "./decks/core-conditions.json"
 ];
 
 self.addEventListener("install", function (event) {

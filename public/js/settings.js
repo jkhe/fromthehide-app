@@ -12,8 +12,10 @@ import { CONDITION_TAGS } from "./engine.js";
 import { exportToFile, prepareImport, applyMerge, applyReplace } from "./backup.js";
 import {
   DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
-  getPushState, enablePush, pushDiagnostics, saveNotifSettings, sendTest, disablePush, syncDecks
+  getPushState, enablePush, pushDiagnostics, saveNotifSettings, sendTest, disablePush, syncDecks,
+  lightSettings, syncLightIfDue
 } from "./push.js";
+import { setUpHides } from "./light-data.js";
 import { openSheet, closeSheet, registerDeskAction } from "./nav.js";
 import { randomSummary } from "./notify-settings.js";
 
@@ -646,6 +648,19 @@ function renderNotifications(message) {
     time.input.addEventListener("change", saveWeekly);
   }
 
+  /* LIGHT WINDOW */
+  const light = lightSettings(state);
+  const lightHides = setUpHides();
+  box.appendChild(switchRow("Light window",
+    light.enabled ? (lightHides.length ? "On, for " + lightHides.length + " hide" + (lightHides.length === 1 ? "" : "s") : "On. No hide has the light tracker set up yet.") : "Off",
+    light.enabled, "Light window notifications",
+    () => persist({ light: { enabled: !light.enabled } }, light.enabled ? "Light window off." : "Light window on.")));
+  if (light.enabled) {
+    box.appendChild(el("div", "settings-note notif-light-note",
+      "Sends when sun or a shadow edge is due on a set-up hide's target within the hour and the forecast is sun or broken sun. At most one per hide a day, inside your days and windows, counted in the daily maximum. " +
+      "For this the server gets each set-up hide's position, its target (direction, distance, width, wall or ground, and what you call it), your SUN ON IT / NO SUN observations, and the times worked out on this phone. Never the hide's name, notes, photos or your log."));
+  }
+
   const buttons = el("div", "form-buttons");
   const test = el("button", "log-add-btn", "SEND TEST");
   test.addEventListener("click", async () => {
@@ -660,6 +675,21 @@ function renderNotifications(message) {
     test.disabled = false;
   });
   buttons.appendChild(test);
+  if (lightHides.length) {
+    const lt = el("button", "log-add-btn", "TEST LIGHT WINDOW");
+    lt.addEventListener("click", async () => {
+      lt.disabled = true;
+      status.textContent = "Sending…";
+      try {
+        await sendTest("light");
+        status.textContent = "Sent: the next light window, as it would arrive.";
+      } catch (e) {
+        status.textContent = e.message || "Couldn't send the test.";
+      }
+      lt.disabled = false;
+    });
+    buttons.appendChild(lt);
+  }
   const off = el("button", "locations-link-btn", "turn off");
   off.addEventListener("click", async () => {
     await disablePush();
@@ -802,6 +832,9 @@ export function initSettings(version) {
   document.getElementById("lens-add-btn").addEventListener("click", () => openLensEditor(null));
   document.getElementById("settings-version").textContent = "from.the.hide · version " + version;
   on("curation-changed", syncDecks);
+  on("light-changed", syncDecks);
+  on("buildings-changed", syncDecks);
+  syncLightIfDue(setUpHides().length > 0);
   const reviewSheet = document.getElementById("review");
   document.getElementById("review-close").addEventListener("click", () => {
     closeSheet(reviewSheet);

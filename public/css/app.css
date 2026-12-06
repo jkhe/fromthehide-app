@@ -2182,3 +2182,211 @@ input, textarea {
   font-size: 11px;
   color: #777;
 }
+
+/* ---------- LIGHT TRACKER (a hide's light page) ---------- */
+.hide-light-link {
+  display: block;
+  margin-top: 6px;
+  text-align: left;
+}
+
+.light-title {
+  padding: 0 0 8px;
+}
+
+.light-hide-name {
+  padding: 0 0 10px;
+}
+
+.light-section {
+  border-top: 1px solid #1a1a1a;
+  padding-top: 16px;
+}
+
+.light-section .family-label {
+  color: #aaa;
+  margin-bottom: 10px;
+}
+
+.light-buttons {
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.light-typed {
+  margin-top: 4px;
+}
+
+.light-sub {
+  margin: 14px 0 6px;
+}
+
+.light-dial {
+  margin: 6px 0 12px;
+}
+
+.light-dial-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.light-dial-value {
+  font-size: 13px;
+  color: #ddd;
+  font-variant-numeric: tabular-nums;
+}
+
+.light-range {
+  width: 100%;
+  margin: 10px 0 2px;
+  accent-color: #ddd;
+  min-height: 32px;
+}
+
+.light-dial-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #666;
+}
+
+.light-aim {
+  margin-bottom: 12px;
+}
+
+.light-aim-live {
+  font-size: 16px;
+  color: #eee;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.light-grid {
+  margin-bottom: 12px;
+}
+
+.light-kind,
+.light-facing {
+  margin-bottom: 8px;
+}
+
+.light-confidence {
+  font-size: 11px;
+  color: #888;
+  margin-bottom: 10px;
+}
+
+.light-buildings {
+  margin-bottom: 12px;
+}
+
+.light-now-line {
+  font-size: 14px;
+  color: #ddd;
+  margin: 6px 0 10px;
+}
+
+.light-message {
+  margin-bottom: 8px;
+}
+
+.light-strip-wrap {
+  margin: 4px 0 12px;
+}
+
+.light-strip {
+  position: relative;
+  height: 18px;
+  background: #1a1a1a;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.light-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.light-seg-sun {
+  background: #e8d9a8;
+  opacity: 0.85;
+}
+
+.light-seg-edge {
+  background: repeating-linear-gradient(135deg, #d9a877 0 4px, #6b4f35 4px 8px);
+  top: 5px;
+  bottom: 5px;
+}
+
+.light-now {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: #fff;
+}
+
+.light-strip-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #777;
+  margin-top: 4px;
+}
+
+.light-key span {
+  margin: 0 5px;
+}
+
+.light-key-sun { color: #e8d9a8; }
+.light-key-edge { color: #d9a877; }
+
+.light-line {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #ccc;
+  padding: 4px 0;
+}
+
+.light-line-edge { color: #e2bf96; }
+.light-line-none { color: #777; }
+
+.light-week {
+  margin-top: 8px;
+}
+
+.light-obs .settings-row-name {
+  font-size: 13px;
+}
+
+.light-credit {
+  border-top: none;
+  padding: 12px 0 0;
+}
+
+.cond-hide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cond-hide {
+  background: none;
+  border: 1px solid #222;
+  border-radius: 3px;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+  padding: 12px 14px;
+}
+
+.cond-hide-name {
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  color: #ddd;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}

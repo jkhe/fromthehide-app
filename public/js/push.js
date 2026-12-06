@@ -8,11 +8,18 @@ import { enabledDeckIds } from "./decks.js";
 import { DEFAULT_RANDOM, copyRandom } from "./notify-settings.js";
 import { exclusionLists } from "./curation.js";
 import { choicesForServer } from "./condition-tags.js";
+import { lightHidesForServer } from "./light-data.js";
 
 export { DEFAULT_RANDOM };
 
 export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export const DEFAULT_WEEKLY = { enabled: true, day: 6, time: "08:30" };
+/* LIGHT WINDOW: on by default; it only ever sends for hides with the light tracker set up */
+export const DEFAULT_LIGHT = { enabled: true };
+
+export function lightSettings(state) {
+  return Object.assign({}, DEFAULT_LIGHT, (state && state.light) || {});
+}
 
 export function weeklySettings(state) {
   return Object.assign({}, DEFAULT_WEEKLY, (state && state.weekly) || {});
@@ -79,7 +86,11 @@ async function api(path, body) {
 }
 
 function serverSettings(state) {
-  return { weekly: weeklySettings(state), random: randomSettings(state), decks: enabledDeckIds(), exclude: exclusionLists(), conditionTags: choicesForServer() };
+  return {
+    weekly: weeklySettings(state), random: randomSettings(state), light: lightSettings(state),
+    decks: enabledDeckIds(), exclude: exclusionLists(), conditionTags: choicesForServer(),
+    lightHides: lightHidesForServer(Date.now())
+  };
 }
 
 function withTimeout(promise, ms, message) {
@@ -159,11 +170,12 @@ export async function enablePush(onStep) {
   return state;
 }
 
-/* patch: { weekly?, random? } */
+/* patch: { weekly?, random?, light? } */
 export async function saveNotifSettings(patch) {
   const state = getPushState();
   if (patch.weekly) state.weekly = Object.assign(weeklySettings(state), patch.weekly);
   if (patch.random) state.random = Object.assign(randomSettings(state), patch.random);
+  if (patch.light) state.light = Object.assign(lightSettings(state), patch.light);
   savePushState(state);
   if (state.enabled && state.endpoint) {
     await api("settings", { endpoint: state.endpoint, settings: serverSettings(state) });
@@ -175,13 +187,30 @@ export async function saveNotifSettings(patch) {
 export function syncDecks() {
   const state = getPushState();
   if (!state.enabled || !state.endpoint) return;
-  api("settings", { endpoint: state.endpoint, settings: serverSettings(state) }).catch(() => {});
+  api("settings", { endpoint: state.endpoint, settings: serverSettings(state) }).then(() => {
+    const s = getPushState();
+    s.lightSyncedAt = Date.now();
+    savePushState(s);
+  }).catch(() => {});
 }
 
-export async function sendTest() {
+/* light windows are worked out on the phone for 8 days: send them again when the app
+   opens and the last copy is over this old, so the server's stay current */
+export const LIGHT_RESYNC_MS = 6 * 60 * 60 * 1000;
+export function syncLightIfDue(hasSetUpHides) {
+  const state = getPushState();
+  if (!state.enabled || !state.endpoint || !hasSetUpHides) return false;
+  if (state.lightSyncedAt && Date.now() - state.lightSyncedAt < LIGHT_RESYNC_MS) return false;
+  syncDecks();
+  return true;
+}
+
+/* kind: undefined (one of the random kinds) or "light" (the next LIGHT WINDOW) */
+export async function sendTest(kind) {
   const state = getPushState();
   if (!state.endpoint) throw new Error("Notifications are not on.");
-  return api("test", { endpoint: state.endpoint });
+  if (kind === "light") await api("settings", { endpoint: state.endpoint, settings: serverSettings(state) });
+  return api("test", { endpoint: state.endpoint, kind: kind || null });
 }
 
 export async function disablePush() {

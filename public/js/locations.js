@@ -7,6 +7,7 @@ import { LOCAL_LOCATIONS, OCCASIONAL_SECTIONS } from "./data.js";
 import { wireSubnav, openSheet, closeSheet } from "./nav.js";
 import { photosFor, hideKey, locKey, appleMapsUrl, parseLatLon } from "./photos.js";
 import { initPhotoImport } from "./photo-import.js";
+import { openHideLight, hideLightSummary } from "./light-tracker.js";
 
 let removedIds = [];
 let customLocations = [];
@@ -647,6 +648,14 @@ function renderHides() {
       (p) => { setHidePos(entry, p); renderHides(); },
       () => { setHidePos(entry, null); renderHides(); }));
     if (entry.id) main.appendChild(photoStrip(hideKey(entry.id), 4));
+    if (entry.id) {
+      const lightBtn = document.createElement("button");
+      lightBtn.className = "hide-entry-loc hide-light-link";
+      lightBtn.textContent = hideLightSummary(entry);
+      lightBtn.setAttribute("aria-label", "Light tracker for " + entry.name);
+      lightBtn.addEventListener("click", () => openHideLight(entry.id));
+      main.appendChild(lightBtn);
+    }
 
     const dateEl = document.createElement("div");
     dateEl.className = "log-entry-date";

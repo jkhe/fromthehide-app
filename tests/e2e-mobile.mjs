@@ -94,6 +94,54 @@ for (const dev of ["iPhone SE", "iPhone 13"]) {
   await page.tap("#review-close");
   await goTo(page, "field", "tap");
   assert.equal(await view(), "view-look");
+  // LIGHT TRACKER: set a hide up by hand, buildings fetched once (a made-up block), TODAY and
+  // the NEXT 7 DAYS shown, an observation kept, and the notification link opens the page
+  let overpassCalls = 0;
+  await page.route(/overpass/, (route) => {
+    overpassCalls++;
+    const sq = [[51.46535, -0.03675], [51.46535, -0.03661], [51.46545, -0.03661], [51.46545, -0.03675], [51.46535, -0.03675]];
+    route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ elements: [{ type: "way", tags: { building: "yes", height: "20" }, geometry: sq.map(([lat, lon]) => ({ lat: lat, lon: lon })) },
+        { type: "way", tags: { building: "yes" }, geometry: sq.map(([lat, lon]) => ({ lat: lat + 0.0004, lon: lon })) }] }) });
+  });
+  await page.evaluate(() => {
+    const hides = JSON.parse(localStorage.getItem("fth-hides") || "[]");
+    hides.push({ id: "h-test", name: "Test bench", note: "", timestamp: Date.now() });
+    localStorage.setItem("fth-hides", JSON.stringify(hides));
+  });
+  await page.reload();
+  await page.waitForSelector("#look-body > *");
+  await goTo(page, "locations", "tap");
+  await page.tap('.loc-subnav-btn[data-locsubview="hides"]');
+  await page.locator('.hide-light-link[aria-label="Light tracker for Test bench"]').tap();
+  assert.deepEqual(await overlays(), ["hide-light"]);
+  assert.doesNotMatch(await page.locator("#hide-light-body").innerText(), /NEXT 7 DAYS/);
+  await page.fill('#hide-light-body input[aria-label="Type the position"]', "51.4652, -0.0366");
+  await page.locator("#hide-light-body .light-typed button", { hasText: "SET" }).tap();
+  const change = (sel, v) => page.locator(sel).evaluate((e, val) => { e.value = val; e.dispatchEvent(new Event("change")); }, v);
+  await change('#hide-light-body input[placeholder^="e.g. Krust wall"]', "Test wall");
+  await change('#hide-light-body input[aria-label="direction from you"]', "0");
+  await change('#hide-light-body input[placeholder="e.g. 20"]', "20");
+  await page.waitForFunction(() => /NEXT 7 DAYS/.test(document.getElementById("hide-light-body").innerText));
+  await page.waitForFunction(() => /2 buildings within 200 m\. 1 had no height recorded: 1 at 9 m\./.test(document.getElementById("hide-light-body").innerText));
+  assert.equal(overpassCalls, 1);
+  const lightText = await page.locator("#hide-light-body").innerText();
+  assert.match(lightText, /TODAY/);
+  assert.match(lightText, /Sun, surface and buildings/);
+  assert.equal((lightText.match(/^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday): /gm) || []).length >= 7, true);
+  await page.locator("#hide-light-body button", { hasText: /^SUN ON IT NOW$/ }).tap();
+  assert.match(await page.locator("#hide-light-body").innerText(), /WHAT YOU SAW \(1\)/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("fth-hides")).find((h) => h.id === "h-test"));
+  assert.equal(saved.light.target.label, "Test wall");
+  assert.equal(saved.light.obs.length, 1);
+  assert.equal(saved.light.obs[0].sun, true);
+  await page.tap("#hide-light-close");
+  assert.deepEqual(await overlays(), []);
+  await page.goto(BASE + "/?light=h-test");
+  await page.waitForSelector("#hide-light.active");
+  assert.match(await page.locator("#hide-light-body").innerText(), /Test bench/);
+  assert.equal(overpassCalls, 1);
+  await page.tap("#hide-light-close");
   // notification links still land: a prompt pair on FIELD, a colour pairing in the pairing view
   await page.goto(BASE + "/?c=core-c010&a=core-a001");
   await page.waitForSelector("#look-container-text");

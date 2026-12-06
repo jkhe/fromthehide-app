@@ -2,7 +2,7 @@
    Bump CACHE_NAME (and APP_VERSION in js/app.js) on every release: that is
    what makes the "update available, tap to reload" line appear. */
 
-var CACHE_NAME = "from-the-hide-v33";
+var CACHE_NAME = "from-the-hide-v34";
 
 var ASSETS = [
   "./",
@@ -36,6 +36,10 @@ var ASSETS = [
   "./js/conditions-view.js",
   "./js/weather.js",
   "./js/condition-tags.js",
+  "./js/light-geom.js",
+  "./js/light-data.js",
+  "./js/light-tracker.js",
+  "./js/buildings.js",
   "./js/settings.js",
   "./js/store.js",
   "./decks/index.json",
@@ -126,7 +130,7 @@ self.addEventListener("push", function (event) {
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     tag: data.tag || "from-the-hide",
-    data: { url: data.url || "./", c: data.c || null, a: data.a || null, pa: data.pa || null, pb: data.pb || null }
+    data: { url: data.url || "./", c: data.c || null, a: data.a || null, pa: data.pa || null, pb: data.pb || null, light: data.light || null }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -142,6 +146,7 @@ self.addEventListener("notificationclick", function (event) {
         if (client.url.indexOf(self.registration.scope) === 0 && "focus" in client) {
           if (d.c && d.a) client.postMessage({ type: "open-pair", c: d.c, a: d.a });
           else if (d.pa && d.pb) client.postMessage({ type: "open-colour", pa: d.pa, pb: d.pb });
+          else if (d.light) client.postMessage({ type: "open-light", light: d.light });
           return client.focus();
         }
       }

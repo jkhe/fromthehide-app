@@ -14,8 +14,9 @@ import { SEED_HIDES } from "./data.js";
 export const PRE_IMPORT_SNAPSHOT_KEY = "fth-pre-import-snapshot";
 
 /* Keys that belong to this device and are never taken from a backup.
-   fth-weather is only a cache of the forecast, so it is left out of backups too. */
-const DEVICE_KEYS = [KEYS.push, KEYS.lastBackup, PRE_IMPORT_SNAPSHOT_KEY, KEYS.weather];
+   fth-weather and fth-buildings are only caches (forecast, building outlines), so they are
+   left out of backups too. */
+const DEVICE_KEYS = [KEYS.push, KEYS.lastBackup, PRE_IMPORT_SNAPSHOT_KEY, KEYS.weather, KEYS.buildings];
 
 function parse(raw, fallback) {
   if (raw === undefined || raw === null) return fallback;
@@ -38,7 +39,7 @@ export function backupFilename(date) {
 }
 
 /* caches that are rebuilt on their own and aren't worth a place in a backup file */
-const NOT_EXPORTED = [KEYS.weather];
+const NOT_EXPORTED = [KEYS.weather, KEYS.buildings];
 
 export function buildBackup(map, now) {
   const data = {};
@@ -169,7 +170,18 @@ export function mergeMaps(local, imported) {
      replaced seed keeps the local id so its photos stay attached */
   const importedKept = (Array.isArray(importedHides) ? importedHides : []).map((h) =>
     (h && droppedIds[hideKey(h)] ? Object.assign({}, h, { id: droppedIds[hideKey(h)] }) : h));
-  out[KEYS.hides] = JSON.stringify(unionBy(localHides, importedKept, hideKey));
+  /* the light tracker set-up and observations travel with a hide: a local hide without
+     them takes the backup's, and observations from both are kept */
+  const importedByName = {};
+  importedKept.forEach((h) => { if (h) importedByName[hideKey(h)] = h; });
+  const mergedHides = unionBy(localHides, importedKept, hideKey).map((h) => {
+    const other = h && importedByName[hideKey(h)];
+    if (!other || other === h || !isObj(other.light)) return h;
+    if (!isObj(h.light)) return Object.assign({}, h, { light: other.light });
+    const obs = unionBy(Array.isArray(h.light.obs) ? h.light.obs : [], Array.isArray(other.light.obs) ? other.light.obs : [], (o) => (o && o.at + ":" + o.sun) || "");
+    return Object.assign({}, h, { light: Object.assign({}, h.light, { obs: obs }) });
+  });
+  out[KEYS.hides] = JSON.stringify(mergedHides);
   if (local[KEYS.locationGeo] !== undefined || imported[KEYS.locationGeo] !== undefined) {
     const lg = L(KEYS.locationGeo, {}), ig = I(KEYS.locationGeo, {});
     out[KEYS.locationGeo] = JSON.stringify(Object.assign({}, isObj(ig) ? ig : {}, isObj(lg) ? lg : {}));

@@ -213,6 +213,46 @@ everything else has gone (NEEDS DARK), gives up for the day, leftover light (LOW
 through every prompt, suggested ones first, with SAVE, ANY and LATER; COPY DECISIONS
 includes the choices.
 
+## Light tracker
+
+For a few hides: when direct sun, or a shadow edge, falls on the thing you watch.
+DESK > LOCATIONS AND HIDES > a hide's light line opens its page.
+
+- **Setting up**: the hide's POSITION (USE MY LOCATION, FROM A PHOTO with GPS, or
+  typed) and its TARGET: what you watch, its direction from you (a dial, or AIM:
+  hold the phone flat and point its top at it, using the compass), its distance and
+  width, WALL or GROUND, and which way a wall faces (FACING ME, or ANOTHER WAY with
+  its own dial). Stored on the hide in `fth-hides` as
+  `light: { target: { label, bearing, distance, kind, facing, width }, obs: [{ at, sun }] }`.
+- **Three layers** (`public/js/light-geom.js`, shared with the server; constants at the top):
+  1. *Sun and surface* (always, offline): can the sun reach the face at all, and is
+     it raking (within 25 degrees of the surface, `RAKING_DEG`)?
+  2. *Buildings*: OpenStreetMap outlines within 200 m (`BUILDING_RADIUS_M`), fetched
+     once per hide from Overpass (`public/js/buildings.js`, `overpass.private.coffee`
+     first, then `overpass-api.de`) and kept in `fth-buildings` (not exported or
+     backed up: it can be fetched again). Height from `height`, else `building:levels`
+     x 3 m, else 9 m; the hide page says how many buildings had no height. Every 5
+     minutes from sunrise to sunset, the sun's ray from 12 points along the target
+     (`TARGET_POINTS`) and from where you stand is checked against every building
+     that could block it. Approximate.
+  3. *What you saw*: SUN ON IT NOW / NO SUN ON IT NOW, kept with the time. Where the
+     prediction was wrong, the buildings in that direction of the sun (10-degree
+     slices, `BUCKET_DEG`) are raised or lowered just enough to agree, by 0.5 m
+     more (`CORRECTION_MARGIN_M`); with no building that way, a skyline height for
+     that slice is used instead. Sun seen on a face the sun can't reach is not used
+     (check the target's direction).
+- **Windows**: sun on the target is at least half its points lit
+  (`SUN_ON_MIN_SHARE`); a shadow edge is lit and shaded points with the change in
+  the middle half of the target (`EDGE_END_SHARE`). Shorter than 10 minutes is left
+  out. Each says whether you are in sun, and "would be lit, but forecast overcast"
+  when every forecast hour it touches is FLAT.
+- The page shows TODAY (a strip and lines) and the NEXT 7 DAYS; CONDITIONS > HIDES
+  TODAY lists every set-up hide.
+- **What the server gets**: for up to 5 set-up hides, the position, the target,
+  your observations and the windows worked out on the phone for today and the next
+  7 days (resent when they change, and at least every 6 hours when the app is
+  opened). Never the hide's name, notes, photos or log. Settings says so.
+
 ## Prompt review and decisions
 
 - PROMPT_REVIEW.md is the source. After editing it, run
@@ -255,6 +295,18 @@ Netlify only builds when `legacy/` changes (the `ignore` rule in
   `public/js/notify-settings.js`, shared by the app and the server.
 - **Weekly** (on by default, Saturday 08:30): a prompt pair. Due from the chosen
   time for an hour, sent once that day.
+- **LIGHT WINDOW** (its own switch, on by default; needs a set-up hide): "Shadow
+  edge on the Krust wall 14:20-14:50." or "Sun on the Krust wall 14:20-15:40.",
+  sent within the hour before the window starts (`LIGHT_LEAD_MIN`) when the
+  forecast for that hour is SUN or BROKEN. Shadow edges first, at most one per hide
+  a day, only inside the day's window, and counting towards the day's maximum
+  (`worker/light.js`). If the phone's windows don't cover today (the app not opened
+  for a week), the server works out sun-and-surface windows from the same position,
+  target and observations. Tapping it opens the hide's page (`/?light=<hideId>`).
+  TEST LIGHT WINDOW sends the next window.
+- The server keeps the same hourly Open-Meteo forecast in KV (`weather` key),
+  fetched at most once an hour, only while some phone needs it
+  (`worker/server-weather.js`).
 - SEND TEST sends one of the random kinds straight away.
 - iPhone notifications are text only: a colour pairing shows the shade names,
   and the colours themselves appear when you tap it.

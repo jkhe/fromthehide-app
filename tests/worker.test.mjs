@@ -228,12 +228,13 @@ test("random: planned once a day, sent at each time, missed ones skipped", () =>
   const hm = (m) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   assert.equal(T.isDue(record, at(hm(times[0] - 5))), false);
   assert.equal(T.isDue(record, at(hm(times[0]))), true);
-  T.markSent(record);
+  T.markSent(record, at(hm(times[0])));
   assert.equal(T.isDue(record, at(hm(times[0] + 5))), false);
   // phone off: second time missed by over an hour, third still due
   assert.equal(T.isDue(record, at(hm(times[2]))), true);
   assert.equal(record.randomPlan.sent, 2);
-  T.markSent(record);
+  T.markSent(record, at(hm(times[2])));
+  assert.equal(record.dayCount.n, 2);
   assert.equal(T.isDue(record, at("17:59")), false);
   // switched on mid-afternoon: earlier times dropped
   const late = { settings: cleanSettings({}), lastSent: {} };

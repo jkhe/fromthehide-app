@@ -14,9 +14,10 @@ import { registerViews, switchView, ensureWakeLockForLook } from "./nav.js";
 import { initWeather } from "./weather.js";
 import { initConditionsView } from "./conditions-view.js";
 import { loadConditionSuggestions } from "./condition-tags.js";
+import { initLightTracker, openHideLight } from "./light-tracker.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "33";
+export const APP_VERSION = "34";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {
@@ -27,14 +28,18 @@ function requestPersistence() {
   }
 }
 
-/* A notification opens the app on /?c=&a= (prompt pair) or /?pa=&pb= (colour pairing). */
+/* A notification opens the app on /?c=&a= (prompt pair, on FIELD), /?pa=&pb= (colour
+   pairing) or /?light=<hide id> (a hide's light tracker). */
 function linkFromUrl() {
   const params = new URLSearchParams(location.search);
   const c = params.get("c"), a = params.get("a");
   const pa = params.get("pa"), pb = params.get("pb");
-  if (!(c && a) && !(pa && pb)) return null;
+  const light = params.get("light");
+  if (!(c && a) && !(pa && pb) && !light) return null;
   history.replaceState(null, "", location.pathname);
-  return c && a ? { c: c, a: a } : { pa: pa, pb: pb };
+  if (c && a) return { c: c, a: a };
+  if (pa && pb) return { pa: pa, pb: pb };
+  return { light: light };
 }
 
 function wireServiceWorker() {
@@ -67,6 +72,10 @@ function wireServiceWorker() {
     }
     if (msg.type === "open-colour" && msg.pa && msg.pb) {
       openPairingByNames(msg.pa, msg.pb, switchView);
+    }
+    if (msg.type === "open-light" && msg.light) {
+      switchView("locations");
+      openHideLight(msg.light);
     }
   });
 
@@ -114,6 +123,7 @@ async function start() {
   initLook({ goToShade: (name, hex) => goToShadeInColour(name, hex, switchView) });
   initColour();
   initLensTab();
+  initLightTracker();
   initLocations();
   initSettings(APP_VERSION);
 
@@ -128,6 +138,10 @@ async function start() {
     }
   }
   if (link && link.pa) openPairingByNames(link.pa, link.pb, switchView);
+  if (link && link.light) {
+    switchView("locations");
+    openHideLight(link.light);
+  }
   ensureWakeLockForLook();
 }
 

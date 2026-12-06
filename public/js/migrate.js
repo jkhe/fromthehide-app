@@ -46,7 +46,8 @@ export const KEYS = {
   review: "fth-review",
   locationGeo: "fth-location-geo",
   weather: "fth-weather",
-  conditionTags: "fth-condition-tags"
+  conditionTags: "fth-condition-tags",
+  buildings: "fth-buildings"
 };
 
 function parse(raw, fallback) {

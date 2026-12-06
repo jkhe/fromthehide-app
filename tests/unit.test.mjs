@@ -423,14 +423,33 @@ test("v4 -> v5 switches the Weather deck on, snapshot first, nothing else change
   assert.equal(on["fth-pre-v5-snapshot"], undefined);
 });
 
-test("backup: condition tag choices merge, this phone's choice wins; the weather cache is never exported", () => {
+test("backup: condition tag choices merge, this phone's choice wins; the weather and buildings caches are never exported", () => {
   const local = { "fth-condition-tags": JSON.stringify({ decisions: { "core-c103": { tags: [], at: 2 } }, later: [] }) };
   const imported = { "fth-condition-tags": JSON.stringify({ decisions: { "core-c103": { tags: ["NEEDS SUN"], at: 1 }, "core-c104": { tags: ["NEEDS SUN"], at: 1 } }, later: ["core-a001"] }) };
   const m = JSON.parse(mergeMaps(local, imported)["fth-condition-tags"]);
   assert.deepEqual(m.decisions["core-c103"].tags, []);
   assert.deepEqual(m.decisions["core-c104"].tags, ["NEEDS SUN"]);
   assert.deepEqual(m.later, ["core-a001"]);
-  const b = buildBackup({ "fth-weather": "{}", "fth-fieldlog": "[]" }, NOW);
+  const b = buildBackup({ "fth-weather": "{}", "fth-buildings": "{}", "fth-fieldlog": "[]" }, NOW);
   assert.equal(b.data["fth-weather"], undefined);
+  assert.equal(b.data["fth-buildings"], undefined);
   assert.equal(b.data["fth-fieldlog"], "[]");
+});
+
+test("backup: a hide's light tracker travels with it; observations from both phones are kept", () => {
+  const target = { label: "Krust wall", bearing: 0, distance: 20, kind: "wall", width: 10 };
+  const local = { "fth-hides": JSON.stringify([
+    { id: "a", name: "Krust bench", note: "", timestamp: 5, lat: 51.4652, lon: -0.0366, light: { target: target, obs: [{ at: 1, sun: true }] } },
+    { id: "b", name: "Bus stop", note: "", timestamp: 6 }
+  ]) };
+  const imported = { "fth-hides": JSON.stringify([
+    { id: "a2", name: "Krust bench", note: "", timestamp: 5, lat: 51.4652, lon: -0.0366, light: { target: target, obs: [{ at: 1, sun: true }, { at: 2, sun: false }] } },
+    { id: "b2", name: "Bus stop", note: "", timestamp: 6, lat: 51.46, lon: -0.03, light: { target: target, obs: [] } }
+  ]) };
+  const hides = JSON.parse(mergeMaps(local, imported)["fth-hides"]);
+  const krust = hides.find((h) => h.name === "Krust bench");
+  assert.equal(krust.id, "a");
+  assert.deepEqual(krust.light.obs, [{ at: 1, sun: true }, { at: 2, sun: false }]);
+  const bus = hides.find((h) => h.name === "Bus stop");
+  assert.deepEqual(bus.light.target, target);
 });

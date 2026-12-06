@@ -2,18 +2,22 @@
    - Static app files are served by Workers static assets (public/).
    - /api/* endpoints keep the push subscription and settings in KV.
    - A Cron Trigger runs every 5 minutes and sends any notification that is due:
-     the weekly reminder, and 1-3 random ones a day (a prompt pair or a
+     the weekly reminder, 1-3 random ones a day (a prompt pair or a
      colour pairing) at random times inside that day's window (weekdays,
-     weekends, or weekend hours every day while on holiday).
+     weekends, or weekend hours every day while on holiday), and LIGHT WINDOW
+     ones for set-up hides (worker/light.js) when the forecast has sun.
+   - The hourly forecast is kept in KV (worker/server-weather.js).
 
    Bindings (wrangler.jsonc): ASSETS (static assets), FTH_KV (KV namespace).
    Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY. Optional var: VAPID_SUBJECT. */
 
-import { buildPools, drawPair, makeExclusions } from "../public/js/engine.js";
+import { buildPools, drawPair, makeExclusions, cleanTags } from "../public/js/engine.js";
 import { ALL_SHADES } from "../public/js/data.js";
 import { temperatureStatement, brightnessStatement } from "../public/js/colour-math.js";
 import { DEFAULT_RANDOM } from "../public/js/notify-settings.js";
 import { sendPush } from "./webpush.js";
+import { serverWeather } from "./server-weather.js";
+import { cleanLight, cleanLightHides, lightCandidate, nextLightWindow, lightPayload } from "./light.js";
 
 export { DEFAULT_RANDOM };
 
@@ -107,8 +111,35 @@ export function cleanSettings(s) {
       weekend: cleanWindow(r.weekend, DEFAULT_RANDOM.weekend),
       holiday: holiday
     },
-    decks: decks
+    decks: decks,
+    light: cleanLight(s && s.light),
+    lightHides: cleanLightHides(s && s.lightHides),
+    conditionTags: cleanConditionTags(s && s.conditionTags)
   };
+}
+
+/* your CONDITION TAGS choices: { promptId: [tags] } */
+function cleanConditionTags(t) {
+  const out = {};
+  if (!t || typeof t !== "object" || Array.isArray(t)) return out;
+  Object.keys(t).slice(0, 2000).forEach((id) => {
+    if (typeof id === "string" && id.length <= 40) out[id] = cleanTags(t[id]);
+  });
+  return out;
+}
+
+/* Sends that count towards the day's maximum (random ones, light windows). */
+export function sentToday(record, now) {
+  const c = record.dayCount;
+  return c && c.dateKey === now.dateKey ? c.n : 0;
+}
+
+function countSend(record, now) {
+  record.dayCount = { dateKey: now.dateKey, n: sentToday(record, now) + 1 };
+}
+
+function inWindow(win, now) {
+  return !!win && now.minutes >= toMinutes(win.start) && now.minutes < toMinutes(win.end);
 }
 
 export function onHoliday(random, dateKey) {
@@ -285,13 +316,48 @@ export const NOTIFICATION_TYPES = {
       /* give up on any time missed by over an hour (e.g. the phone was off) */
       while (plan.sent < plan.times.length && now.minutes >= plan.times[plan.sent] + 60) plan.sent += 1;
       if (plan.sent >= plan.times.length) return false;
-      return now.minutes >= plan.times[plan.sent];
+      if (now.minutes < plan.times[plan.sent]) return false;
+      /* light windows count towards the day's maximum too */
+      if (sentToday(record, now) >= rs.max) {
+        plan.sent = plan.times.length;
+        return false;
+      }
+      return true;
     },
     build(env, record) {
       return randomPayload(env, record, "random");
     },
-    markSent(record) {
+    markSent(record, now) {
       record.randomPlan.sent += 1;
+      countSend(record, now);
+    }
+  },
+
+  /* LIGHT WINDOW: a set-up hide's sun or shadow edge starting within the hour, with sun forecast.
+     Inside the day's notification window, at most one per hide a day, within the day's maximum. */
+  light: {
+    needsWeather(record) {
+      const s = record.settings;
+      return !!(s.light && s.light.enabled && s.lightHides && s.lightHides.length);
+    },
+    isDue(record, now, ctx) {
+      const s = record.settings;
+      if (!this.needsWeather(record) || !ctx.weather) return false;
+      if (!inWindow(windowFor(s.random, now), now)) return false;
+      if (sentToday(record, now) >= s.random.max) return false;
+      const done = record.lightSent && record.lightSent.dateKey === now.dateKey ? record.lightSent.hides : [];
+      const c = lightCandidate(s.lightHides, done, ctx.weather, ctx.nowMs);
+      if (!c) return false;
+      ctx.pick = c;
+      return true;
+    },
+    build(env, record, now, ctx) {
+      return lightPayload(ctx.pick, "light");
+    },
+    markSent(record, now, ctx) {
+      const done = record.lightSent && record.lightSent.dateKey === now.dateKey ? record.lightSent.hides : [];
+      record.lightSent = { dateKey: now.dateKey, hides: done.concat([ctx.pick.hide.id]) };
+      countSend(record, now);
     }
   }
 };
@@ -305,31 +371,34 @@ export async function runDue(env, date, deps) {
   const subs = await loadSubs(env);
   let changed = false;
   const report = [];
+  Object.keys(subs).forEach((id) => { subs[id].settings = cleanSettings(subs[id].settings); });
+  /* the forecast is fetched only when some device needs it */
+  const ctx = { nowMs: date.getTime(), weather: null };
+  const needsWeather = Object.keys(subs).some((id) => Object.keys(NOTIFICATION_TYPES)
+    .some((type) => NOTIFICATION_TYPES[type].needsWeather && NOTIFICATION_TYPES[type].needsWeather(subs[id])));
+  if (needsWeather) ctx.weather = await serverWeather(env, ctx.nowMs, deps && deps.fetch);
   for (const id of Object.keys(subs)) {
     const record = subs[id];
     record.lastSent = record.lastSent || {};
-    record.settings = cleanSettings(record.settings);
+    const before = JSON.stringify(record);
+    let gone = false;
     for (const type of Object.keys(NOTIFICATION_TYPES)) {
       const t = NOTIFICATION_TYPES[type];
-      if (t.prepare && t.prepare(record, now, rand)) changed = true;
-      const before = JSON.stringify(record.randomPlan || null);
-      const due = t.isDue(record, now);
-      if (JSON.stringify(record.randomPlan || null) !== before) changed = true;
-      if (!due) continue;
-      const payload = await t.build(env, record);
+      if (t.prepare) t.prepare(record, now, rand);
+      ctx.pick = null;
+      if (!t.isDue(record, now, ctx)) continue;
+      const payload = await t.build(env, record, now, ctx);
       if (!payload) continue;
       const res = await send(record.subscription, payload, vapidFrom(env));
       report.push({ id: id.slice(0, 8), type: type, status: res.status });
       if (res.gone) {
         delete subs[id];
-        changed = true;
+        gone = true;
         break;
       }
-      if (res.ok) {
-        t.markSent(record, now);
-        changed = true;
-      }
+      if (res.ok) t.markSent(record, now, ctx);
     }
+    if (gone || JSON.stringify(record) !== before) changed = true;
   }
   if (changed) await saveSubs(env, subs);
   return report;
@@ -396,7 +465,15 @@ async function handleApi(request, env, path) {
     if (record.lastTest && Date.now() - record.lastTest < TEST_MIN_INTERVAL_MS) {
       return json({ error: "Wait a few seconds between tests." }, 429);
     }
-    const payload = await randomPayload(env, record, "test");
+    let payload;
+    if (body.kind === "light") {
+      const next = nextLightWindow(record.settings.lightHides || [], Date.now());
+      if (!next) return json({ error: "No light windows in the next 8 days. Set up a hide on DESK > LOCATIONS AND HIDES." }, 400);
+      payload = lightPayload(next, "test", Date.now());
+      payload.body = "Next light window: " + payload.body;
+    } else {
+      payload = await randomPayload(env, record, "test");
+    }
     if (!payload) return json({ error: "No decks to draw from." }, 400);
     const res = await sendPush(record.subscription, payload, vapidFrom(env));
     if (res.gone) {

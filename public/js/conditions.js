@@ -439,3 +439,58 @@ export function hourWords(c) {
   if (c.mist) out.push("MIST");
   return out;
 }
+
+/* ---------- CONDITIONS CHANGE (notifications) ----------
+   What is about to change, in daylight, from the hour now and the next one. In order:
+   - rain stopping within the hour, with SUN or BROKEN after (wet ground with light on it)
+   - MIST now or within the hour
+   - the first SUN or BROKEN hour after a FLAT morning (at least CHANGE_FLAT_HOURS of FLAT daylight)
+   Each has a key so it is sent once: [{ key, text }] */
+export const CHANGE_FLAT_HOURS = 2;
+
+const isLit = (l) => l === "SUN" || l === "BROKEN";
+const litWord = (l) => (l === "SUN" ? "sun" : "broken sun");
+
+export function conditionChanges(weather, ms, point) {
+  if (!weather) return [];
+  const pt = point || WEATHER_POINT;
+  const p = londonParts(ms);
+  const day = sunDay(p.dateKey, pt);
+  if (!day.sunrise || ms < day.sunrise || ms >= day.sunset) return [];
+  const hourStart = ms - p.minute * MIN_MS - (ms % MIN_MS);
+  const hours = dayHours(weather, p.dateKey, pt);
+  const i = hours.findIndex((c) => c.start === hourStart);
+  if (i === -1) return [];
+  const cur = hours[i];
+  const next = hours[i + 1] && hours[i + 1].start < day.sunset ? hours[i + 1] : null;
+  const daylit = (c) => c && c.known && c.light && c.light !== "DARK";
+  const out = [];
+
+  if (next && cur.known && next.known && cur.wet === "RAIN" && next.wet !== "RAIN" && isLit(next.light)) {
+    const stop = next.start;
+    const again = hours.slice(i + 1).find((c) => c.wet === "RAIN" && c.start < day.sunset);
+    let s = "Rain stopping about " + hhmm(stop) + ", " + litWord(next.light) + " after.";
+    if (again) s += " Rain again from " + hhmm(again.start) + ".";
+    else {
+      const dry = stop + JUST_RAINED_HOURS * HOUR_MS;
+      s += dry >= day.sunset ? " Wet ground until dusk." : " Wet ground until about " + hhmm(dry) + ".";
+    }
+    out.push({ key: "rain-stop:" + stop, text: s });
+  }
+
+  const misty = daylit(cur) && cur.mist ? cur : daylit(next) && next.mist ? next : null;
+  if (misty) {
+    const clear = hours.slice(hours.indexOf(misty) + 1).find((c) => !c.mist && c.start < day.sunset);
+    const until = clear ? ", clearing about " + hhmm(clear.start) + "." : ", until dusk.";
+    out.push({ key: "mist:" + p.dateKey, text: (misty === cur ? "Misty now" : "Mist from about " + hhmm(misty.start)) + until });
+  }
+
+  if (next && isLit(next.light) && cur.light === "FLAT") {
+    const before = hours.slice(0, i + 1).filter(daylit);
+    if (before.length >= CHANGE_FLAT_HOURS && before.every((c) => c.light === "FLAT")) {
+      out.push({ key: "sun-after-flat:" + p.dateKey,
+        text: (next.light === "SUN" ? "Sun" : "Broken sun") + " from about " + hhmm(next.start) + " after a grey morning." });
+    }
+  }
+  return out;
+}

@@ -2,24 +2,26 @@
    - Static app files are served by Workers static assets (public/).
    - /api/* endpoints keep the push subscription and settings in KV.
    - A Cron Trigger runs every 5 minutes and sends any notification that is due:
-     the weekly reminder, 1-3 random ones a day (a prompt pair or a
+     DAY AHEAD on the chosen days, 1-3 random ones a day (a prompt pair or a
      colour pairing) at random times inside that day's window (weekdays,
-     weekends, or weekend hours every day while on holiday), and LIGHT WINDOW
-     ones for set-up hides (worker/light.js) when the forecast has sun.
+     weekends, or weekend hours every day while on holiday), LIGHT WINDOW
+     ones for set-up hides (worker/light.js) when the forecast has sun, and
+     CONDITIONS CHANGE. Every one starts with the conditions line FIELD shows.
    - The hourly forecast is kept in KV (worker/server-weather.js).
 
    Bindings (wrangler.jsonc): ASSETS (static assets), FTH_KV (KV namespace).
    Secrets: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY. Optional var: VAPID_SUBJECT. */
 
-import { buildPools, drawPair, makeExclusions, cleanTags } from "../public/js/engine.js";
+import { buildPools, drawPair, makeExclusions, cleanTags, conditionTagMap } from "../public/js/engine.js";
 import { ALL_SHADES } from "../public/js/data.js";
 import { temperatureStatement, brightnessStatement } from "../public/js/colour-math.js";
-import { DEFAULT_RANDOM } from "../public/js/notify-settings.js";
+import { DEFAULT_RANDOM, dayAheadFromWeekly, CHANGE_MAX_PER_DAY } from "../public/js/notify-settings.js";
+import { WEATHER_POINT, conditionsLine, conditionsAt, daySummary, mainConditions, conditionChanges } from "../public/js/conditions.js";
 import { sendPush } from "./webpush.js";
 import { serverWeather } from "./server-weather.js";
 import { cleanLight, cleanLightHides, lightCandidate, nextLightWindow, lightPayload } from "./light.js";
 
-export { DEFAULT_RANDOM };
+export { DEFAULT_RANDOM, CHANGE_MAX_PER_DAY };
 
 const SUBS_KEY = "subs";
 const MAX_SUBS = 10;
@@ -77,9 +79,14 @@ function cleanWindow(w, fallback) {
 /* Accepts every shape stored so far. Older records had one start/end window
    for every day: min, max and kinds are kept, the new default windows apply. */
 export function cleanSettings(s) {
-  const weekly = (s && s.weekly) || {};
-  const day = Number.isInteger(weekly.day) && weekly.day >= 0 && weekly.day <= 6 ? weekly.day : 6;
-  const time = TIME_RE.test(weekly.time || "") ? weekly.time : "08:30";
+  /* DAY AHEAD replaced the weekly reminder: a phone that hasn't sent it yet gets it from its weekly settings */
+  const da = s && s.dayAhead && typeof s.dayAhead === "object" ? s.dayAhead : dayAheadFromWeekly(s && s.weekly);
+  const daDefault = dayAheadFromWeekly(null);
+  const dayAhead = {
+    enabled: da.enabled !== false,
+    days: Array.isArray(da.days) && da.days.length === 7 ? da.days.map((d) => d === true) : daDefault.days,
+    time: TIME_RE.test(da.time || "") ? da.time : daDefault.time
+  };
   const decks = Array.isArray(s && s.decks) ? s.decks.filter((d) => typeof d === "string").slice(0, 50) : ["core"];
 
   const r = (s && s.random) || {};
@@ -101,7 +108,8 @@ export function cleanSettings(s) {
 
   return {
     exclude: exclude,
-    weekly: { enabled: weekly.enabled !== false, day: day, time: time },
+    dayAhead: dayAhead,
+    change: { enabled: !(s && s.change && s.change.enabled === false) },
     random: {
       enabled: r.enabled === undefined ? DEFAULT_RANDOM.enabled : !!r.enabled,
       min: min, max: max,
@@ -201,23 +209,54 @@ async function loadDecks(env, ids) {
   return decks.filter(Boolean);
 }
 
-async function drawPromptPair(env, settings) {
+async function loadSuggestions(env) {
+  try {
+    const res = await env.ASSETS.fetch(new Request("https://assets.local/decks/core-conditions.json"));
+    return res.ok ? await res.json() : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+/* conditions: as FIELD has them (conditionsAt), or a day's main conditions for DAY AHEAD */
+async function drawPromptPair(env, settings, conditions) {
   const decks = await loadDecks(env, settings.decks);
   const pools = buildPools(decks, decks.map((d) => d.id));
   /* No lens selection or scores server-side: every pace, plain axis matching,
      leaving out what the phone has retired or marked DOESN'T FIT. */
   const ex = settings.exclude || {};
-  return drawPair(pools, { activePaces: { reactive: true, slow: true }, selectedLensCount: 0, scores: {},
-    exclusions: makeExclusions(ex.retired, ex.notFit) });
+  const opts = { activePaces: { reactive: true, slow: true }, selectedLensCount: 0, scores: {},
+    exclusions: makeExclusions(ex.retired, ex.notFit) };
+  if (conditions) {
+    /* the same rules as FIELD: your CONDITION TAGS, a deck's own field, then the suggestions */
+    const choices = {};
+    Object.keys(settings.conditionTags || {}).forEach((id) => { choices[id] = { tags: settings.conditionTags[id] }; });
+    const tags = conditionTagMap(decks, await loadSuggestions(env), choices);
+    const pair = drawPair(pools, Object.assign({ conditions: conditions, conditionTags: tags }, opts));
+    if (pair) return pair;
+  }
+  return drawPair(pools, opts);
+}
+
+/* the conditions line, as on FIELD, for the notification's title */
+async function conditionsTitle(ctx) {
+  return conditionsLine(await ctx.loadWeather(), ctx.nowMs, WEATHER_POINT);
+}
+
+/* for calls from outside the cron (tests, SEND TEST) */
+function plainCtx(env, nowMs, fetchFn) {
+  let p = null;
+  return { nowMs: nowMs, loadWeather: () => (p = p || serverWeather(env, nowMs, fetchFn)) };
 }
 
 /* ---------- notification content ---------- */
 
-async function promptPairPayload(env, record, tag) {
-  const pair = await drawPromptPair(env, record.settings);
+async function promptPairPayload(env, record, tag, ctx) {
+  const weather = await ctx.loadWeather();
+  const pair = await drawPromptPair(env, record.settings, conditionsAt(weather, ctx.nowMs, WEATHER_POINT));
   if (!pair) return null;
   return {
-    title: "from.the.hide",
+    title: conditionsLine(weather, ctx.nowMs, WEATHER_POINT),
     body: pair.container.text + "\n" + pair.attention.text,
     url: "/?c=" + encodeURIComponent(pair.container.id) + "&a=" + encodeURIComponent(pair.attention.id),
     kind: "pair",
@@ -227,14 +266,14 @@ async function promptPairPayload(env, record, tag) {
   };
 }
 
-function colourPairingPayload(tag, rand) {
+function colourPairingPayload(tag, rand, title) {
   const r = rand || Math.random;
   const i = Math.floor(r() * ALL_SHADES.length);
   let j;
   do { j = Math.floor(r() * ALL_SHADES.length); } while (j === i);
   const a = ALL_SHADES[i], b = ALL_SHADES[j];
   return {
-    title: "from.the.hide",
+    title: title || "from.the.hide",
     body: a.name + " + " + b.name + "\n" + temperatureStatement(a.hex, b.hex) + ". " + brightnessStatement(a.hex, b.hex) + ".",
     url: "/?pa=" + encodeURIComponent(a.name) + "&pb=" + encodeURIComponent(b.name),
     kind: "colour",
@@ -244,12 +283,30 @@ function colourPairingPayload(tag, rand) {
   };
 }
 
-export async function randomPayload(env, record, tag, rand) {
+export async function randomPayload(env, record, tag, rand, ctx) {
   const r = rand || Math.random;
+  const c = ctx || plainCtx(env, Date.now(), () => Promise.reject(new Error("no forecast")));
   const kinds = (record.settings.random && record.settings.random.kinds) || DEFAULT_RANDOM.kinds;
   const kind = kinds[Math.floor(r() * kinds.length)] || "pair";
-  if (kind === "colour") return colourPairingPayload(tag, r);
-  return promptPairPayload(env, record, tag);
+  if (kind === "colour") return colourPairingPayload(tag, r, await conditionsTitle(c));
+  return promptPairPayload(env, record, tag, c);
+}
+
+/* DAY AHEAD: the day in one or two sentences, and a pair for the day's main conditions */
+async function dayAheadPayload(env, record, now, ctx) {
+  const weather = await ctx.loadWeather();
+  const main = mainConditions(weather, now.dateKey, WEATHER_POINT);
+  const pair = await drawPromptPair(env, record.settings, main.known ? main : { light: null, lowSun: false, wet: null, mist: null });
+  if (!pair) return null;
+  return {
+    title: daySummary(weather, now.dateKey, WEATHER_POINT),
+    body: pair.container.text + "\n" + pair.attention.text,
+    url: "/?c=" + encodeURIComponent(pair.container.id) + "&a=" + encodeURIComponent(pair.attention.id),
+    kind: "dayahead",
+    c: pair.container.id,
+    a: pair.attention.id,
+    tag: "dayahead"
+  };
 }
 
 /* Random times for one day: n of them inside the window, spread out (an
@@ -278,21 +335,81 @@ export function planDay(random, window, rand) {
    payload, and records a send. Add new types here. */
 
 export const NOTIFICATION_TYPES = {
-  weekly: {
+  /* DAY AHEAD (was the weekly reminder): not counted in the daily maximum */
+  dayAhead: {
     isDue(record, now) {
-      const w = record.settings.weekly;
-      if (!w || !w.enabled) return false;
-      if (now.weekday !== w.day) return false;
-      if (record.lastSent.weekly === now.dateKey) return false;
-      const target = toMinutes(w.time);
+      const d = record.settings.dayAhead;
+      if (!d || !d.enabled || !d.days[now.weekday]) return false;
+      if (record.lastSent.dayAhead === now.dateKey) return false;
+      const target = toMinutes(d.time);
       /* due from the chosen time, for an hour (covers a missed cron run) */
       return now.minutes >= target && now.minutes < target + 60;
     },
-    build(env, record) {
-      return promptPairPayload(env, record, "weekly");
+    build(env, record, now, ctx) {
+      return dayAheadPayload(env, record, now, ctx);
     },
     markSent(record, now) {
-      record.lastSent.weekly = now.dateKey;
+      record.lastSent.dayAhead = now.dateKey;
+    }
+  },
+
+  /* LIGHT WINDOW: a set-up hide's sun or shadow edge starting within the hour, with sun forecast.
+     Inside the day's notification window, at most one per hide a day, within the day's maximum. */
+  light: {
+    async isDue(record, now, ctx) {
+      const s = record.settings;
+      if (!s.light || !s.light.enabled || !s.lightHides || !s.lightHides.length) return false;
+      if (!inWindow(windowFor(s.random, now), now)) return false;
+      if (sentToday(record, now) >= s.random.max) return false;
+      const weather = await ctx.loadWeather();
+      if (!weather) return false;
+      const done = record.lightSent && record.lightSent.dateKey === now.dateKey ? record.lightSent.hides : [];
+      const c = lightCandidate(s.lightHides, done, weather, ctx.nowMs);
+      if (!c) return false;
+      ctx.pick = c;
+      return true;
+    },
+    async build(env, record, now, ctx) {
+      const p = lightPayload(ctx.pick, "light");
+      p.title = await conditionsTitle(ctx);
+      return p;
+    },
+    markSent(record, now, ctx) {
+      const done = record.lightSent && record.lightSent.dateKey === now.dateKey ? record.lightSent.hides : [];
+      record.lightSent = { dateKey: now.dateKey, hides: done.concat([ctx.pick.hide.id]) };
+      countSend(record, now);
+    }
+  },
+
+  /* CONDITIONS CHANGE: rain stopping with light after, mist, sun after a grey morning.
+     In daylight, inside the day's window, at most CHANGE_MAX_PER_DAY, counted in the daily maximum. */
+  change: {
+    async isDue(record, now, ctx) {
+      const s = record.settings;
+      if (!s.change || !s.change.enabled) return false;
+      if (!inWindow(windowFor(s.random, now), now)) return false;
+      if (sentToday(record, now) >= s.random.max) return false;
+      const sent = record.changeSent && record.changeSent.dateKey === now.dateKey ? record.changeSent.keys : [];
+      if (sent.length >= CHANGE_MAX_PER_DAY) return false;
+      const weather = await ctx.loadWeather();
+      const c = conditionChanges(weather, ctx.nowMs, WEATHER_POINT).find((x) => sent.indexOf(x.key) === -1);
+      if (!c) return false;
+      ctx.pick = c;
+      return true;
+    },
+    async build(env, record, now, ctx) {
+      return {
+        title: ctx.pick.text,
+        body: await conditionsTitle(ctx),
+        url: "/",
+        kind: "change",
+        tag: "change"
+      };
+    },
+    markSent(record, now, ctx) {
+      const sent = record.changeSent && record.changeSent.dateKey === now.dateKey ? record.changeSent.keys : [];
+      record.changeSent = { dateKey: now.dateKey, keys: sent.concat([ctx.pick.key]) };
+      countSend(record, now);
     }
   },
 
@@ -324,39 +441,11 @@ export const NOTIFICATION_TYPES = {
       }
       return true;
     },
-    build(env, record) {
-      return randomPayload(env, record, "random");
+    build(env, record, now, ctx) {
+      return randomPayload(env, record, "random", ctx.rand, ctx);
     },
     markSent(record, now) {
       record.randomPlan.sent += 1;
-      countSend(record, now);
-    }
-  },
-
-  /* LIGHT WINDOW: a set-up hide's sun or shadow edge starting within the hour, with sun forecast.
-     Inside the day's notification window, at most one per hide a day, within the day's maximum. */
-  light: {
-    needsWeather(record) {
-      const s = record.settings;
-      return !!(s.light && s.light.enabled && s.lightHides && s.lightHides.length);
-    },
-    isDue(record, now, ctx) {
-      const s = record.settings;
-      if (!this.needsWeather(record) || !ctx.weather) return false;
-      if (!inWindow(windowFor(s.random, now), now)) return false;
-      if (sentToday(record, now) >= s.random.max) return false;
-      const done = record.lightSent && record.lightSent.dateKey === now.dateKey ? record.lightSent.hides : [];
-      const c = lightCandidate(s.lightHides, done, ctx.weather, ctx.nowMs);
-      if (!c) return false;
-      ctx.pick = c;
-      return true;
-    },
-    build(env, record, now, ctx) {
-      return lightPayload(ctx.pick, "light");
-    },
-    markSent(record, now, ctx) {
-      const done = record.lightSent && record.lightSent.dateKey === now.dateKey ? record.lightSent.hides : [];
-      record.lightSent = { dateKey: now.dateKey, hides: done.concat([ctx.pick.hide.id]) };
       countSend(record, now);
     }
   }
@@ -372,11 +461,9 @@ export async function runDue(env, date, deps) {
   let changed = false;
   const report = [];
   Object.keys(subs).forEach((id) => { subs[id].settings = cleanSettings(subs[id].settings); });
-  /* the forecast is fetched only when some device needs it */
-  const ctx = { nowMs: date.getTime(), weather: null };
-  const needsWeather = Object.keys(subs).some((id) => Object.keys(NOTIFICATION_TYPES)
-    .some((type) => NOTIFICATION_TYPES[type].needsWeather && NOTIFICATION_TYPES[type].needsWeather(subs[id])));
-  if (needsWeather) ctx.weather = await serverWeather(env, ctx.nowMs, deps && deps.fetch);
+  /* the forecast is read (and fetched, at most hourly) only when something needs it */
+  const ctx = plainCtx(env, date.getTime(), deps && deps.fetch);
+  ctx.rand = rand;
   for (const id of Object.keys(subs)) {
     const record = subs[id];
     record.lastSent = record.lastSent || {};
@@ -386,7 +473,7 @@ export async function runDue(env, date, deps) {
       const t = NOTIFICATION_TYPES[type];
       if (t.prepare) t.prepare(record, now, rand);
       ctx.pick = null;
-      if (!t.isDue(record, now, ctx)) continue;
+      if (!(await t.isDue(record, now, ctx))) continue;
       const payload = await t.build(env, record, now, ctx);
       if (!payload) continue;
       const res = await send(record.subscription, payload, vapidFrom(env));
@@ -466,13 +553,15 @@ async function handleApi(request, env, path) {
       return json({ error: "Wait a few seconds between tests." }, 429);
     }
     let payload;
+    const ctx = plainCtx(env, Date.now());
     if (body.kind === "light") {
       const next = nextLightWindow(record.settings.lightHides || [], Date.now());
       if (!next) return json({ error: "No light windows in the next 8 days. Set up a hide on DESK > LOCATIONS AND HIDES." }, 400);
       payload = lightPayload(next, "test", Date.now());
       payload.body = "Next light window: " + payload.body;
+      payload.title = await conditionsTitle(ctx);
     } else {
-      payload = await randomPayload(env, record, "test");
+      payload = await randomPayload(env, record, "test", null, ctx);
     }
     if (!payload) return json({ error: "No decks to draw from." }, 400);
     const res = await sendPush(record.subscription, payload, vapidFrom(env));

@@ -269,8 +269,10 @@ async function cronDay(settings, dateKey, weatherRows) {
   let fetches = 0;
   const fetchFn = async () => { fetches++; return new Response(JSON.stringify({ hourly: hourly })); };
   const sent = [];
+  let seed = 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   for (let t = C.londonMidnight(dateKey); t < C.londonMidnight(C.addDays(dateKey, 1)); t += 5 * MIN) {
-    await runDue(env, new Date(t), { fetch: fetchFn, rand: () => 0.5,
+    await runDue(env, new Date(t), { fetch: fetchFn, rand: rand,
       sendPush: async (sub, payload) => { sent.push({ now: londonNow(new Date(t)), t: t, payload: payload }); return { status: 201, ok: true, gone: false }; } });
   }
   return { sent: sent, fetches: fetches };
@@ -288,9 +290,12 @@ test("cron: one LIGHT WINDOW a day per hide, inside the notification window, wit
   assert.ok(light[0].now.minutes >= 9 * 60 && light[0].now.minutes < 18 * 60);
   assert.match(light[0].payload.body, /^Sun on the Krust wall 1\d:\d\d-15:\d\d\.$/);
   assert.equal(light[0].payload.light, "krust");
-  assert.ok(r.fetches >= 20 && r.fetches <= 25, "forecast fetched " + r.fetches + " times");
+  /* starts with the conditions line FIELD shows */
+  assert.match(light[0].payload.title, /^Sun\. .*Sunset 15:\d\d\.$/);
+  /* only while something could be sent (09:00-18:00), at most once an hour */
+  assert.ok(r.fetches >= 8 && r.fetches <= 10, "forecast fetched " + r.fetches + " times");
   /* switched off: none */
-  const off = await cronDay({ random: { enabled: false }, weekly: { enabled: false }, light: { enabled: false }, lightHides: [hide] }, day);
+  const off = await cronDay({ random: { enabled: false }, weekly: { enabled: false }, light: { enabled: false }, change: { enabled: false }, lightHides: [hide] }, day);
   assert.equal(off.sent.length, 0);
   assert.equal(off.fetches, 0);
   /* overcast: none */

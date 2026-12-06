@@ -116,6 +116,24 @@ const oldPush = {
     assert.match(await page.locator("#settings-notifications").innerText(), /every day, weekend hours/i);
   });
 
+  await step("notifications: the old weekly reminder shows as DAY AHEAD, Saturday and Sunday 08:30; days and time save", async () => {
+    const text = await page.locator("#settings-notifications").innerText();
+    assert.match(text, /Sat, Sun at 08:30: the day's conditions and a pair for them/i);
+    assert.match(text, /Conditions change/i);
+    await page.locator('#settings-notifications .notif-dayahead-days button[aria-label="Friday"]').tap();
+    await page.waitForFunction(() => /Fri, Sat, Sun at 08:30/i.test(document.querySelector("#settings-notifications").innerText));
+    assert.deepEqual(posted[posted.length - 1].settings.dayAhead, { enabled: true, days: [true, false, false, false, false, true, true], time: "08:30" });
+    await page.fill(".notif-dayahead-time", "07:45");
+    await page.locator(".notif-dayahead-time").dispatchEvent("change");
+    await page.waitForFunction(() => /Fri, Sat, Sun at 07:45/i.test(document.querySelector("#settings-notifications").innerText));
+    assert.equal(posted[posted.length - 1].settings.weekly, undefined);
+    /* the stored weekly settings are left as they were */
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("fth-push")).weekly), { enabled: true, day: 6, time: "08:30" });
+    await page.locator('#settings-notifications button[aria-label="Conditions change notifications"]').tap();
+    await page.waitForFunction(() => document.querySelector('#settings-notifications button[aria-label="Conditions change notifications"]').getAttribute("aria-pressed") === "false");
+    assert.deepEqual(posted[posted.length - 1].settings.change, { enabled: false });
+  });
+
   await step("notifications: no page errors", async () => assert.deepEqual(errors, []));
   await ctx.close();
 }

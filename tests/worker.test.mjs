@@ -6,6 +6,7 @@ import { webcrypto as crypto } from "node:crypto";
 import { encryptPayload, vapidJwt, b64urlEncode, b64urlDecode } from "../worker/webpush.js";
 import worker, { londonNow, runDue, NOTIFICATION_TYPES, cleanSettings, planDay, randomPayload, windowFor, DEFAULT_RANDOM } from "../worker/index.js";
 import { SHADE_BY_NAME } from "../public/js/data.js";
+import * as C from "../public/js/conditions.js";
 
 const subtle = crypto.subtle;
 const dec = new TextDecoder();
@@ -76,9 +77,9 @@ test("London time handles GMT and BST", () => {
   assert.equal(londonNow(new Date("2026-03-29T01:00:00Z")).minutes, 120);
 });
 
-test("weekly is due once, from the chosen London time, for an hour", () => {
-  const settings = { weekly: { enabled: true, day: 6, time: "08:30" } };
-  const due = (iso, last) => NOTIFICATION_TYPES.weekly.isDue({ settings, lastSent: { weekly: last } }, londonNow(new Date(iso)));
+test("DAY AHEAD is due once on each chosen day, from the chosen London time, for an hour", () => {
+  const settings = cleanSettings({ dayAhead: { enabled: true, days: [true, false, false, false, false, false, true], time: "08:30" } });
+  const due = (iso, last) => NOTIFICATION_TYPES.dayAhead.isDue({ settings, lastSent: { dayAhead: last } }, londonNow(new Date(iso)));
   assert.equal(due("2026-07-04T07:25:00Z"), false); // 08:25 BST
   assert.equal(due("2026-07-04T07:30:00Z"), true);  // 08:30 BST
   assert.equal(due("2026-07-04T08:30:00Z"), false); // 09:30 BST, window closed
@@ -86,7 +87,34 @@ test("weekly is due once, from the chosen London time, for an hour", () => {
   assert.equal(due("2026-02-07T08:30:00Z"), true);  // 08:30 GMT
   assert.equal(due("2026-02-07T07:30:00Z"), false); // 07:30 GMT
   assert.equal(due("2026-02-06T08:30:00Z"), false); // Friday
+  assert.equal(due("2026-02-08T08:35:00Z"), true);  // Sunday
 });
+
+test("DAY AHEAD from the old weekly settings: the default becomes Saturday and Sunday, a chosen day and time are kept", () => {
+  const def = { enabled: true, days: [true, false, false, false, false, false, true], time: "08:30" };
+  assert.deepEqual(cleanSettings({}).dayAhead, def);
+  assert.deepEqual(cleanSettings({ weekly: { enabled: true, day: 6, time: "08:30" } }).dayAhead, def);
+  assert.deepEqual(cleanSettings({ weekly: { enabled: true, day: 3, time: "19:15" } }).dayAhead,
+    { enabled: true, days: [false, false, false, true, false, false, false], time: "19:15" });
+  assert.equal(cleanSettings({ weekly: { enabled: false, day: 6, time: "08:30" } }).dayAhead.enabled, false);
+  /* once the phone sends DAY AHEAD, the weekly settings are ignored */
+  assert.deepEqual(cleanSettings({ weekly: { enabled: false }, dayAhead: { enabled: true, days: [false, true, true, true, true, true, false], time: "07:00" } }).dayAhead,
+    { enabled: true, days: [false, true, true, true, true, true, false], time: "07:00" });
+});
+
+/* the forecast in tests: none at all, or a made-up one in Open-Meteo's shape */
+const noForecast = async () => { throw new Error("offline"); };
+function forecastFetch(rows) {
+  const start = Date.UTC(2026, 0, 1) / 1000;
+  const n = 24 * 400;
+  const hourly = { time: [], cloud_cover: [], sunshine_duration: [], precipitation: [], weather_code: [], visibility: [], direct_radiation: [] };
+  for (let i = 0; i < n; i++) {
+    const r = Object.assign({ cloud_cover: 10, sunshine_duration: 3600, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 300 }, rows ? rows(start * 1000 + i * 3600000) : {});
+    hourly.time.push(start + i * 3600);
+    Object.keys(r).forEach((k) => hourly[k].push(r[k]));
+  }
+  return async () => new Response(JSON.stringify({ hourly: hourly }));
+}
 
 function memEnv(extra) {
   const kv = new Map();
@@ -121,10 +149,12 @@ test("cron: sends an axis-matched pair once, records it, deletes gone subscripti
     sent.push({ sub, payload });
     return sub.endpoint === ep2 ? { status: 410, ok: false, gone: true } : { status: 201, ok: true, gone: false };
   };
-  await runDue(env, new Date("2026-07-04T07:30:00Z"), { sendPush: fakeSend });
+  await runDue(env, new Date("2026-07-04T07:30:00Z"), { sendPush: fakeSend, fetch: forecastFetch() });
   assert.equal(sent.length, 2);
   const p = sent.find((s) => s.sub.endpoint === ep1).payload;
-  assert.equal(p.title, "from.the.hide");
+  /* DAY AHEAD: the day's conditions, then the pair */
+  assert.match(p.title, /^Sun\. Low sun from 19:\d\d\. Sunrise 04:\d\d, sunset 21:\d\d\.$/);
+  assert.equal(p.kind, "dayahead");
   const c = core.containers.find((x) => x.id === p.c);
   const a = core.attentions.find((x) => x.id === p.a);
   assert.ok(c && a);
@@ -134,10 +164,10 @@ test("cron: sends an axis-matched pair once, records it, deletes gone subscripti
 
   const subs = JSON.parse(env._kv.get("subs"));
   assert.equal(Object.keys(subs).length, 1);
-  assert.equal(Object.values(subs)[0].lastSent.weekly, "2026-07-04");
+  assert.equal(Object.values(subs)[0].lastSent.dayAhead, "2026-07-04");
 
   sent.length = 0;
-  await runDue(env, new Date("2026-07-04T07:35:00Z"), { sendPush: fakeSend });
+  await runDue(env, new Date("2026-07-04T07:35:00Z"), { sendPush: fakeSend, fetch: noForecast });
   assert.equal(sent.length, 0);
 
   r = await post("/api/unsubscribe", { endpoint: ep1 });
@@ -163,7 +193,8 @@ test("settings: defaults, and older records keep min, max and kinds but get the 
   assert.deepEqual(s.random.weekday, { start: "16:30", end: "19:00" });
   assert.deepEqual(s.random.weekend, { start: "09:00", end: "18:00" });
   assert.deepEqual(s.random.days, [true, true, true, true, true, true, true]);
-  assert.equal(s.weekly.enabled, true);
+  assert.deepEqual(s.dayAhead, { enabled: true, days: [true, false, false, false, false, false, true], time: "08:30" });
+  assert.deepEqual(s.change, { enabled: true });
   // the shape stored by version 23-26: one window for every day
   const old = cleanSettings({ random: { enabled: true, min: 2, max: 4, start: "09:00", end: "19:00", kinds: ["colour"] } });
   assert.equal(old.random.min, 2);
@@ -264,7 +295,7 @@ async function simulate(settings, fromIso, days, seed) {
   const rand = seeded(seed);
   for (let t = start; t < start + days * 24 * 3600 * 1000; t += 5 * 60 * 1000) {
     const now = londonNow(new Date(t));
-    await runDue(env, new Date(t), { sendPush: async (sub, payload) => { sent.push({ now, payload }); return { status: 201, ok: true, gone: false }; }, rand });
+    await runDue(env, new Date(t), { sendPush: async (sub, payload) => { sent.push({ now, payload }); return { status: 201, ok: true, gone: false }; }, rand, fetch: noForecast });
   }
   return sent;
 }
@@ -346,4 +377,90 @@ test("notifications leave out what the phone retired or marked DOESN'T FIT", asy
   }
   assert.deepEqual(cleanSettings({ exclude: { retired: [1, "x".repeat(99), "core-c001"], notFit: [["a"], ["core-c001", "core-a001"]] } }).exclude,
     { retired: ["core-c001"], notFit: [["core-c001", "core-a001"]] });
+});
+
+/* a forecast for a few days around dateKey: rows(londonHour) gives that day's rows (Open-Meteo's: sums for the hour before) */
+function weatherAround(dateKey, rows) {
+  const w = { fetchedAt: 0, time: [] };
+  C.WEATHER_VARS.forEach((k) => { w[k] = []; });
+  for (let d = -1; d <= 2; d++) {
+    C.hourStarts(C.addDays(dateKey, d)).forEach((t) => {
+      const r = Object.assign({ cloud_cover: 10, sunshine_duration: 3600, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 300 },
+        d === 0 && rows ? rows(C.londonParts(t).hour) || {} : {});
+      w.time.push(t);
+      C.WEATHER_VARS.forEach((k) => w[k].push(r[k]));
+    });
+  }
+  return w;
+}
+const fetchOf = (w) => async () => {
+  const hourly = { time: w.time.map((t) => t / 1000) };
+  C.WEATHER_VARS.forEach((k) => { hourly[k] = w[k]; });
+  return new Response(JSON.stringify({ hourly: hourly }));
+};
+
+test("prompt pairs in notifications follow the conditions, and the title is FIELD's conditions line", async () => {
+  const env = memEnv();
+  const core = JSON.parse(fs.readFileSync(new URL("../public/decks/core.json", import.meta.url), "utf8"));
+  const keep = core.containers.filter((c) => c.axis === "work").slice(0, 3).map((c) => c.id);
+  const retired = core.containers.map((c) => c.id).filter((id) => keep.indexOf(id) === -1);
+  const settings = cleanSettings({ decks: ["core"], random: { kinds: ["pair"] }, exclude: { retired: retired, notFit: [] },
+    conditionTags: { [keep[0]]: ["MIST"] } });
+  const day = "2026-12-12";
+  const noon = C.londonMidnight(day) + 12 * 3600000;
+  const clear = weatherAround(day);
+  const misty = weatherAround(day, (h) => ({ visibility: 500 }));
+  const draw = async (w, n) => {
+    const seen = {};
+    for (let i = 0; i < n; i++) {
+      const p = await randomPayload(env, { settings }, "random", null, { nowMs: noon, loadWeather: async () => w });
+      seen[p.c] = (seen[p.c] || 0) + 1;
+      if (i === 0) assert.equal(p.title, C.conditionsLine(w, noon, C.WEATHER_POINT));
+    }
+    return seen;
+  };
+  assert.equal((await draw(clear, 100))[keep[0]], undefined, "a MIST prompt sent on a clear day");
+  assert.ok((await draw(misty, 100))[keep[0]] > 30, "MIST prompt not favoured in mist");
+});
+
+test("cron: CONDITIONS CHANGE inside the window, at most two a day, counted in the daily maximum", async () => {
+  const day = "2026-12-12"; /* Saturday, 09:00-18:00; sunrise 07:55, sunset 15:52 */
+  /* grey until 12:00 with mist 10:00-11:00, sun 12:00-14:00, rain 14:00-15:00, then sun */
+  const w = weatherAround(day, (h) => {
+    if (h <= 12) return { cloud_cover: 100, sunshine_duration: 0, visibility: h === 10 ? 800 : 30000 };
+    if (h === 15) return { cloud_cover: 10, sunshine_duration: 0, precipitation: 1.5, weather_code: 61 };
+    return null;
+  });
+  /* all three changes are there */
+  const at = (hh, mm) => C.londonMidnight(day) + hh * 3600000 + mm * 60000;
+  assert.equal(C.conditionChanges(w, at(9, 30), C.WEATHER_POINT)[0].key, "mist:" + day);
+  assert.equal(C.conditionChanges(w, at(11, 30), C.WEATHER_POINT)[0].key, "sun-after-flat:" + day);
+  assert.equal(C.conditionChanges(w, at(14, 30), C.WEATHER_POINT)[0].key, "rain-stop:" + at(15, 0));
+  const run = async (settings) => {
+    const env = memEnv();
+    const ua = await makeBrowserSub();
+    await worker.fetch(new Request("https://app.fromthehide.uk/api/subscribe", { method: "POST", body: JSON.stringify({
+      subscription: { endpoint: "https://web.push.apple.com/ch", keys: { p256dh: ua.p256dh, auth: ua.auth } },
+      settings: Object.assign({ dayAhead: { enabled: false }, decks: ["core"] }, settings) }) }), env);
+    const sent = [];
+    let seed = 3;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let t = C.londonMidnight(day); t < C.londonMidnight(C.addDays(day, 1)); t += 5 * 60000) {
+      await runDue(env, new Date(t), { fetch: fetchOf(w), rand: rand,
+        sendPush: async (sub, payload) => { sent.push({ now: londonNow(new Date(t)), payload: payload }); return { status: 201, ok: true, gone: false }; } });
+    }
+    return sent;
+  };
+  const only = await run({ random: { enabled: false } });
+  assert.deepEqual(only.map((x) => x.payload.title), ["Mist from about 10:00, clearing about 11:00.", "Sun from about 12:00 after a grey morning."]);
+  only.forEach((x) => {
+    assert.equal(x.payload.kind, "change");
+    assert.ok(x.now.minutes >= 9 * 60 && x.now.minutes < 18 * 60);
+    assert.equal(x.payload.body, C.conditionsLine(w, C.londonMidnight(day) + x.now.minutes * 60000, C.WEATHER_POINT));
+  });
+  /* with random ones too, never more than the daily maximum */
+  const both = await run({ random: { enabled: true, min: 2, max: 2, kinds: ["colour"] } });
+  assert.equal(both.length, 2);
+  /* switched off */
+  assert.deepEqual(await run({ random: { enabled: false }, change: { enabled: false } }), []);
 });

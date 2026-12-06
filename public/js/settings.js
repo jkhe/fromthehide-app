@@ -11,7 +11,7 @@ import * as tagsQ from "./condition-tags.js";
 import { CONDITION_TAGS } from "./engine.js";
 import { exportToFile, prepareImport, applyMerge, applyReplace } from "./backup.js";
 import {
-  DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
+  DAYS, isStandalone, isIOS, isSupported, permission, dayAheadSettings, changeSettings, randomSettings,
   getPushState, enablePush, pushDiagnostics, saveNotifSettings, sendTest, disablePush, syncDecks,
   lightSettings, syncLightIfDue
 } from "./push.js";
@@ -455,7 +455,7 @@ function renderNotifications(message) {
   const status = el("div", "status-line", message || "");
 
   if (!state.enabled || permission() !== "granted") {
-    box.appendChild(el("div", "settings-note", "1-3 a day at random times (weekdays 16:30-19:00, weekends 09:00-18:00, all changeable): a prompt pair or a colour pairing. Plus a weekly prompt pair. Tap one to open it. Needs a connection."));
+    box.appendChild(el("div", "settings-note", "1-3 a day at random times (weekdays 16:30-19:00, weekends 09:00-18:00, all changeable): a prompt pair or a colour pairing, drawn for the conditions. Plus DAY AHEAD on Saturday and Sunday mornings, and a note when the conditions change. Each starts with the conditions line. Tap one to open it. Needs a connection."));
     if (permission() === "denied") {
       box.appendChild(el("div", "settings-note", "Notifications are blocked. Allow them in iOS Settings > Notifications > from.the.hide, then come back here."));
     }
@@ -478,7 +478,8 @@ function renderNotifications(message) {
   }
 
   const random = randomSettings(state);
-  const weekly = weeklySettings(state);
+  const dayAhead = dayAheadSettings(state);
+  const change = changeSettings(state);
 
   async function persist(patch, done) {
     status.textContent = "Saving…";
@@ -504,6 +505,23 @@ function renderNotifications(message) {
     return row;
   }
 
+  /* seven switches, Monday first; onChange(nextDays, dayName, nowOn) */
+  function daySwitches(cls, values, onChange) {
+    const days = el("div", "segmented " + cls);
+    [[1, "M", "Monday"], [2, "T", "Tuesday"], [3, "W", "Wednesday"], [4, "T", "Thursday"], [5, "F", "Friday"], [6, "S", "Saturday"], [0, "S", "Sunday"]].forEach(([i, letter, name]) => {
+      const b = el("button", "", letter);
+      b.setAttribute("aria-pressed", values[i] ? "true" : "false");
+      b.setAttribute("aria-label", name);
+      b.addEventListener("click", () => {
+        const next = values.slice();
+        next[i] = !next[i];
+        onChange(next, name, next[i]);
+      });
+      days.appendChild(b);
+    });
+    return days;
+  }
+
   function timeField(labelText, value) {
     const label = el("label", "field-label", labelText);
     const input = el("input", "field");
@@ -524,19 +542,7 @@ function renderNotifications(message) {
 
     /* day switches, Monday first */
     box.appendChild(el("div", "field-label notif-sub", "days"));
-    const days = el("div", "segmented notif-days");
-    [[1, "M", "Monday"], [2, "T", "Tuesday"], [3, "W", "Wednesday"], [4, "T", "Thursday"], [5, "F", "Friday"], [6, "S", "Saturday"], [0, "S", "Sunday"]].forEach(([i, letter, name]) => {
-      const b = el("button", "", letter);
-      b.setAttribute("aria-pressed", random.days[i] ? "true" : "false");
-      b.setAttribute("aria-label", name);
-      b.addEventListener("click", () => {
-        const next = random.days.slice();
-        next[i] = !next[i];
-        persist({ random: { days: next } }, name + (next[i] ? " on." : " off."));
-      });
-      days.appendChild(b);
-    });
-    box.appendChild(days);
+    box.appendChild(daySwitches("notif-days", random.days, (next, name, on) => persist({ random: { days: next } }, name + (on ? " on." : " off."))));
 
     /* WEEKDAYS and WEEKENDS windows */
     [["weekday", "weekdays"], ["weekend", "weekends"]].forEach(([key, title]) => {
@@ -620,33 +626,30 @@ function renderNotifications(message) {
     }
   }
 
-  /* weekly */
-  box.appendChild(switchRow("Weekly", "a prompt pair, London time", weekly.enabled, "Weekly reminder",
-    () => persist({ weekly: { enabled: !weekly.enabled } }, weekly.enabled ? "Weekly reminder off." : "Weekly reminder on.")));
-
-  if (weekly.enabled) {
+  /* DAY AHEAD (was the weekly reminder) */
+  const daNames = [1, 2, 3, 4, 5, 6, 0].filter((i) => dayAhead.days[i]).map((i) => DAYS[i].slice(0, 3));
+  box.appendChild(switchRow("Day ahead",
+    dayAhead.enabled ? (daNames.length ? daNames.join(", ") + " at " + dayAhead.time + ": the day's conditions and a pair for them" : "No days on") : "Off",
+    dayAhead.enabled, "Day ahead",
+    () => persist({ dayAhead: { enabled: !dayAhead.enabled } }, dayAhead.enabled ? "Day ahead off." : "Day ahead on.")));
+  if (dayAhead.enabled) {
+    box.appendChild(daySwitches("notif-dayahead-days", dayAhead.days, (next, name, on) => persist({ dayAhead: { days: next } }, "Day ahead: " + name + (on ? " on." : " off."))));
     const grid = el("div", "notif-grid");
-    const dayLabel = el("label", "field-label", "day");
-    const daySel = el("select", "field");
-    DAYS.forEach((d, i) => {
-      const o = el("option", "", d);
-      o.value = String(i);
-      daySel.appendChild(o);
-    });
-    daySel.value = String(weekly.day);
-    dayLabel.appendChild(daySel);
-    grid.appendChild(dayLabel);
-    const time = timeField("time", weekly.time);
+    const time = timeField("time", dayAhead.time);
+    time.input.classList.add("notif-dayahead-time");
     grid.appendChild(time.label);
     box.appendChild(grid);
-    const saveWeekly = () => {
-      const day = parseInt(daySel.value, 10);
-      const t = time.input.value || weekly.time;
-      persist({ weekly: { day: day, time: t } }, "Saved: " + DAYS[day] + " at " + t + ".");
-    };
-    daySel.addEventListener("change", saveWeekly);
-    time.input.addEventListener("change", saveWeekly);
+    time.input.addEventListener("change", () => {
+      const t = time.input.value || dayAhead.time;
+      persist({ dayAhead: { time: t } }, "Saved: day ahead at " + t + ".");
+    });
   }
+
+  /* CONDITIONS CHANGE */
+  box.appendChild(switchRow("Conditions change",
+    change.enabled ? "Rain stopping with sun after, mist, sun after a grey morning. At most 2 a day" : "Off",
+    change.enabled, "Conditions change notifications",
+    () => persist({ change: { enabled: !change.enabled } }, change.enabled ? "Conditions change off." : "Conditions change on.")));
 
   /* LIGHT WINDOW */
   const light = lightSettings(state);

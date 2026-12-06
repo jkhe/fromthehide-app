@@ -17,7 +17,7 @@ import { loadConditionSuggestions } from "./condition-tags.js";
 import { initLightTracker, openHideLight } from "./light-tracker.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "34";
+export const APP_VERSION = "35";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {

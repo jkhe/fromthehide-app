@@ -27,3 +27,30 @@ export function randomSummary(r) {
   if (we) parts.push((wk ? "weekends " : "Weekends ") + r.weekend.start + "-" + r.weekend.end);
   return count + ". " + (parts.length ? parts.join(", ") : "No days on") + ".";
 }
+
+/* DAY AHEAD (it replaces the weekly reminder): the day's conditions and a pair drawn for them,
+   on the chosen days (Sunday first) at the chosen London time. Not counted in the daily maximum. */
+export const DEFAULT_DAY_AHEAD = {
+  enabled: true,
+  days: [true, false, false, false, false, false, true],
+  time: "08:30"
+};
+
+/* A phone that only ever had the weekly reminder: left at its default (Saturday 08:30) it
+   becomes the new default (Saturday and Sunday 08:30); a day or time you chose is kept. */
+export function dayAheadFromWeekly(weekly) {
+  const d = JSON.parse(JSON.stringify(DEFAULT_DAY_AHEAD));
+  if (!weekly || typeof weekly !== "object") return d;
+  d.enabled = weekly.enabled !== false;
+  const day = Number.isInteger(weekly.day) && weekly.day >= 0 && weekly.day <= 6 ? weekly.day : 6;
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(weekly.time || "") ? weekly.time : "08:30";
+  if (day !== 6 || time !== "08:30") {
+    d.days = [0, 1, 2, 3, 4, 5, 6].map((i) => i === day);
+    d.time = time;
+  }
+  return d;
+}
+
+/* CONDITIONS CHANGE: on by default; at most CHANGE_MAX_PER_DAY a day, counted in the daily maximum */
+export const DEFAULT_CHANGE = { enabled: true };
+export const CHANGE_MAX_PER_DAY = 2;

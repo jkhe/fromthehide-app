@@ -152,3 +152,52 @@ test("slimWeather keeps only the hourly fields, in milliseconds", () => {
   assert.equal(C.slimWeather({}, 5), null);
   assert.match(C.weatherUrl(), /past_days=1&forecast_days=7/);
 });
+
+test("CONDITIONS CHANGE: rain stopping with sun after, in the hour before it stops", () => {
+  const day = "2026-12-21"; /* sunrise 08:03, sunset 15:53 */
+  const rows = {};
+  for (let h = 13; h <= 16; h++) rows[h] = { sunshine_duration: 3600, cloud_cover: 10 };
+  rows[11] = { precipitation: 1, weather_code: 61 };
+  rows[12] = { precipitation: 1, weather_code: 61 }; /* rain 10:00-12:00 */
+  const w = weatherFor(day, rows);
+  assert.deepEqual(C.conditionChanges(w, at(day, 10, 20), LONDON).map((c) => c.key), []);
+  const ch = C.conditionChanges(w, at(day, 11, 20), LONDON);
+  assert.equal(ch[0].text, "Rain stopping about 12:00, sun after. Wet ground until about 14:00.");
+  assert.equal(ch[0].key, "rain-stop:" + at(day, 12));
+  /* a grey morning, then the first sun: also true at 11:20, after the rain */
+  assert.equal(ch[1].text, "Sun from about 12:00 after a grey morning.");
+  /* rain stopping close to sunset: wet ground until dusk */
+  const late = {};
+  /* near sunset LIGHT comes from cloud cover, read at the start of the hour (the 15:00 row) */
+  late[15] = { precipitation: 1, weather_code: 61, cloud_cover: 20 };
+  late[16] = { sunshine_duration: 3000, cloud_cover: 20 };
+  assert.equal(C.conditionChanges(weatherFor(day, late), at(day, 14, 30), LONDON)[0].text,
+    "Rain stopping about 15:00, sun after. Wet ground until dusk.");
+});
+
+test("CONDITIONS CHANGE: mist now or within the hour, in daylight", () => {
+  const day = "2026-12-21";
+  const rows = { all: { sunshine_duration: 3600, cloud_cover: 10 } };
+  rows[10] = { visibility: 800, sunshine_duration: 3600, cloud_cover: 10 };
+  const w = weatherFor(day, rows);
+  assert.deepEqual(C.conditionChanges(w, at(day, 9, 20), LONDON).map((c) => c.text), ["Mist from about 10:00, clearing about 11:00."]);
+  assert.deepEqual(C.conditionChanges(w, at(day, 10, 10), LONDON).map((c) => c.text), ["Misty now, clearing about 11:00."]);
+  assert.equal(C.conditionChanges(w, at(day, 9, 20), LONDON)[0].key, "mist:" + day);
+  /* in the dark: nothing; and nothing without a forecast */
+  const night = weatherFor(day, { 6: { visibility: 500 }, 7: { visibility: 500 } });
+  assert.deepEqual(C.conditionChanges(night, at(day, 6, 30), LONDON), []);
+  assert.deepEqual(C.conditionChanges(null, at(day, 12), LONDON), []);
+});
+
+test("CONDITIONS CHANGE: the first sun after a FLAT morning needs two grey hours first", () => {
+  const day = "2026-12-21";
+  const rows = {};
+  for (let h = 14; h <= 16; h++) rows[h] = { sunshine_duration: 2000, cloud_cover: 50 };
+  const w = weatherFor(day, rows);
+  assert.deepEqual(C.conditionChanges(w, at(day, 12, 40), LONDON).map((c) => c.text), ["Broken sun from about 13:00 after a grey morning."]);
+  assert.deepEqual(C.conditionChanges(w, at(day, 13, 40), LONDON), []); /* already sunny */
+  /* sun from 09:00: only one grey daylight hour before it */
+  const early = {};
+  for (let h = 10; h <= 16; h++) early[h] = { sunshine_duration: 3600, cloud_cover: 10 };
+  assert.deepEqual(C.conditionChanges(weatherFor(day, early), at(day, 8, 30), LONDON), []);
+});

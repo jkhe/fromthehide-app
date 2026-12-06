@@ -1,11 +1,11 @@
 /* Web Push, client side. The server (Cloudflare Worker, worker/index.js)
-   keeps the subscription and settings and sends the weekly reminder and the
-   random ones through the day.
+   keeps the subscription and settings and sends DAY AHEAD, the random ones
+   through the day, LIGHT WINDOW and CONDITIONS CHANGE.
    Everything else in the app works offline; this part needs a connection. */
 
 import { KEYS, getJSON, setJSON } from "./store.js";
 import { enabledDeckIds } from "./decks.js";
-import { DEFAULT_RANDOM, copyRandom } from "./notify-settings.js";
+import { DEFAULT_RANDOM, copyRandom, dayAheadFromWeekly, DEFAULT_CHANGE } from "./notify-settings.js";
 import { exclusionLists } from "./curation.js";
 import { choicesForServer } from "./condition-tags.js";
 import { lightHidesForServer } from "./light-data.js";
@@ -23,6 +23,20 @@ export function lightSettings(state) {
 
 export function weeklySettings(state) {
   return Object.assign({}, DEFAULT_WEEKLY, (state && state.weekly) || {});
+}
+
+/* DAY AHEAD replaced the weekly reminder. Until you change it, it comes from your weekly
+   settings (left at Saturday 08:30, it is Saturday and Sunday 08:30); fth-push isn't rewritten. */
+export function dayAheadSettings(state) {
+  const base = dayAheadFromWeekly(state && state.weekly);
+  const d = state && state.dayAhead && typeof state.dayAhead === "object" ? state.dayAhead : {};
+  const out = Object.assign(base, d);
+  if (!Array.isArray(out.days) || out.days.length !== 7) out.days = base.days;
+  return out;
+}
+
+export function changeSettings(state) {
+  return Object.assign({}, DEFAULT_CHANGE, (state && state.change) || {});
 }
 
 export function randomSettings(state) {
@@ -87,7 +101,8 @@ async function api(path, body) {
 
 function serverSettings(state) {
   return {
-    weekly: weeklySettings(state), random: randomSettings(state), light: lightSettings(state),
+    dayAhead: dayAheadSettings(state), change: changeSettings(state),
+    random: randomSettings(state), light: lightSettings(state),
     decks: enabledDeckIds(), exclude: exclusionLists(), conditionTags: choicesForServer(),
     lightHides: lightHidesForServer(Date.now())
   };
@@ -170,10 +185,11 @@ export async function enablePush(onStep) {
   return state;
 }
 
-/* patch: { weekly?, random?, light? } */
+/* patch: { dayAhead?, change?, random?, light? } */
 export async function saveNotifSettings(patch) {
   const state = getPushState();
-  if (patch.weekly) state.weekly = Object.assign(weeklySettings(state), patch.weekly);
+  if (patch.dayAhead) state.dayAhead = Object.assign(dayAheadSettings(state), patch.dayAhead);
+  if (patch.change) state.change = Object.assign(changeSettings(state), patch.change);
   if (patch.random) state.random = Object.assign(randomSettings(state), patch.random);
   if (patch.light) state.light = Object.assign(lightSettings(state), patch.light);
   savePushState(state);

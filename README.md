@@ -293,8 +293,29 @@ Netlify only builds when `legacy/` changes (the `ignore` rule in
     statements; tapping it opens the pairing view (`/?pa=<shade>&pb=<shade>`).
   Either kind can be switched off. The defaults live in
   `public/js/notify-settings.js`, shared by the app and the server.
-- **Weekly** (on by default, Saturday 08:30): a prompt pair. Due from the chosen
-  time for an hour, sent once that day.
+- **Every notification starts with the conditions line** FIELD shows
+  (`conditionsLine` in `public/js/conditions.js`, shared), as its title. Prompt
+  pairs are drawn with the same condition rules as FIELD for the conditions at
+  that moment, using your CONDITION TAGS choices (synced), a deck's own
+  `conditions` field and `core-conditions.json`. If the rules leave nothing to
+  draw, the pair is drawn without them.
+- **DAY AHEAD** (replaces the weekly reminder; on by default, Saturday and
+  Sunday 08:30, any days and time): the day in one or two sentences
+  (`daySummary`) as the title, and a pair drawn for the day's main conditions
+  (`mainConditions`). Due from the chosen time for an hour, once a day. Not
+  counted in the daily maximum. A phone that had the weekly reminder at its
+  default gets Saturday and Sunday; a day or time you had chosen is kept
+  (`dayAheadFromWeekly` in `public/js/notify-settings.js`; `fth-push` itself
+  isn't rewritten).
+- **CONDITIONS CHANGE** (its own switch, on by default): in daylight and inside
+  the day's window, when (1) rain is forecast to stop within the hour with SUN or
+  BROKEN after ("Rain stopping about 14:00, sun after. Wet ground until about
+  16:00."), (2) MIST now or within the hour ("Mist from about 10:00, clearing
+  about 11:00."), or (3) the first SUN or BROKEN hour comes after at least two
+  FLAT daylight hours (`CHANGE_FLAT_HOURS`; "Sun from about 13:00 after a grey
+  morning."). Each once a day, at most 2 a day (`CHANGE_MAX_PER_DAY`), counted in
+  the daily maximum. The change is the title and the conditions line the body.
+  Rules: `conditionChanges` in `public/js/conditions.js`.
 - **LIGHT WINDOW** (its own switch, on by default; needs a set-up hide): "Shadow
   edge on the Krust wall 14:20-14:50." or "Sun on the Krust wall 14:20-15:40.",
   sent within the hour before the window starts (`LIGHT_LEAD_MIN`) when the
@@ -305,9 +326,13 @@ Netlify only builds when `legacy/` changes (the `ignore` rule in
   target and observations. Tapping it opens the hide's page (`/?light=<hideId>`).
   TEST LIGHT WINDOW sends the next window.
 - The server keeps the same hourly Open-Meteo forecast in KV (`weather` key),
-  fetched at most once an hour, only while some phone needs it
-  (`worker/server-weather.js`).
+  fetched at most once an hour, only when a notification is due or could be
+  (`worker/server-weather.js`); every 15 minutes while it fails, and a forecast
+  up to 12 hours old is used meanwhile. With none, the title says "No forecast."
+  and the sun times, as FIELD does.
 - SEND TEST sends one of the random kinds straight away.
+- Order each cron run: DAY AHEAD, LIGHT WINDOW, CONDITIONS CHANGE, then the
+  random ones, which stop for the day once the daily maximum is reached.
 - iPhone notifications are text only: a colour pairing shows the shade names,
   and the colours themselves appear when you tap it.
 - Expired subscriptions (404/410 from the push service) are deleted.

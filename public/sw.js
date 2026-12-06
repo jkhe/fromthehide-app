@@ -2,7 +2,7 @@
    Bump CACHE_NAME (and APP_VERSION in js/app.js) on every release: that is
    what makes the "update available, tap to reload" line appear. */
 
-var CACHE_NAME = "from-the-hide-v34";
+var CACHE_NAME = "from-the-hide-v35";
 
 var ASSETS = [
   "./",
@@ -130,7 +130,7 @@ self.addEventListener("push", function (event) {
     icon: "icons/icon-192.png",
     badge: "icons/icon-192.png",
     tag: data.tag || "from-the-hide",
-    data: { url: data.url || "./", c: data.c || null, a: data.a || null, pa: data.pa || null, pb: data.pb || null, light: data.light || null }
+    data: { url: data.url || "./", c: data.c || null, a: data.a || null, pa: data.pa || null, pb: data.pb || null, light: data.light || null, kind: data.kind || null }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });

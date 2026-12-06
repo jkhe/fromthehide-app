@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import { jpegWithExif } from "./exif-fixture.mjs";
+import { goTo } from "./nav-helper.mjs";
 
 const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { webkit, devices } = require("playwright");
@@ -73,7 +74,7 @@ const oldPush = {
   });
 
   await step("notifications: Settings shows the one-line summary", async () => {
-    await page.click("#settings-btn");
+    await goTo(page, "settings", "click");
     await page.waitForSelector("#settings.active");
     await page.waitForSelector("#settings-notifications .notif-days");
     const text = await page.locator("#settings-notifications").innerText();
@@ -172,7 +173,7 @@ const oldPush = {
   });
 
   await step("settings: RETIRED and DOESN'T FIT lists, RESTORE puts them back", async () => {
-    await page.click("#settings-btn");
+    await goTo(page, "settings", "click");
     await page.waitForSelector("#settings.active");
     const text = await page.locator("#settings-decks").innerText();
     assert.match(text, /retired \(2\)/i);
@@ -199,7 +200,7 @@ const oldPush = {
   const shown = () => page.locator("#review-body .review-text").innerText();
 
   await step("review: Settings > Decks shows progress and opens the first flagged prompt", async () => {
-    await page.click("#settings-btn");
+    await goTo(page, "settings", "click");
     await page.waitForSelector("#settings.active");
     assert.match(await page.locator("#settings-decks").innerText(), new RegExp("0 of " + total + " reviewed", "i"));
     await page.locator("#review-open-btn").tap();
@@ -276,7 +277,7 @@ const photoCount = (page) => page.evaluate(() => new Promise((resolve) => {
 }));
 
 async function openHides(page) {
-  await page.locator('.nav-btn[data-view="locations"]').tap();
+  await goTo(page, "locations", "tap");
   await page.locator('.loc-subnav-btn[data-locsubview="hides"]').tap();
   await page.waitForSelector("#locsubview-hides .photo-import-hint");
 }

@@ -1,15 +1,50 @@
-/* Bottom-nav switching and the screen wake lock (LOOK only). */
+/* Bottom menu (FIELD and DESK), the DESK list, and the screen wake lock (FIELD only).
+   Internally FIELD is still the "look" view, so old links and notifications land on it. */
 
 const views = {};
 let currentView = "look";
 let wakeLock = null;
+const viewListeners = [];
+
+/* Screens opened from the DESK list. Each keeps its own markup and behaviour. */
+export const DESK_VIEWS = ["colour", "lens", "log", "locations"];
+/* DESK items that open a sheet over the DESK list rather than a screen. */
+const deskActions = {};
+
+/* settings and review register how they open, so nav.js needs no imports from them */
+export function registerDeskAction(key, fn) {
+  deskActions[key] = fn;
+}
+
+/* called with the view key whenever a screen is shown (used for usage counts) */
+export function onViewShown(fn) {
+  viewListeners.push(fn);
+}
+
+export function openDeskItem(key) {
+  if (DESK_VIEWS.indexOf(key) !== -1) {
+    switchView(key);
+    return;
+  }
+  if (deskActions[key]) {
+    if (currentView !== "desk") switchView("desk");
+    deskActions[key]();
+    viewListeners.forEach((fn) => fn(key));
+  }
+}
 
 export function registerViews() {
-  ["look", "colour", "lens", "log", "locations"].forEach((k) => {
+  ["look", "desk"].concat(DESK_VIEWS).forEach((k) => {
     views[k] = document.getElementById("view-" + k);
   });
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
+  document.querySelectorAll(".desk-item").forEach((btn) => {
+    btn.addEventListener("click", () => openDeskItem(btn.dataset.desk));
+  });
+  document.querySelectorAll("[data-desk-back]").forEach((btn) => {
+    btn.addEventListener("click", () => switchView("desk"));
   });
   /* Overlays stop above the bottom menu, so the menu always works. */
   const nav = document.querySelector(".bottom-nav");
@@ -40,10 +75,17 @@ export function closeAllOverlays() {
   document.querySelectorAll(".swatch-full.active, .lens-overlay.active").forEach((el) => el.classList.remove("active"));
 }
 
+/* the bottom-menu item a view belongs to */
+export function navGroupFor(key) {
+  return key === "look" ? "look" : "desk";
+}
+
 export function switchView(key) {
+  if (!views[key]) key = "look";
   closeAllOverlays();
+  const group = navGroupFor(key);
   document.querySelectorAll(".nav-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.view === key);
+    b.classList.toggle("active", b.dataset.view === group);
   });
   currentView = key;
   Object.keys(views).forEach((k) => {
@@ -51,6 +93,7 @@ export function switchView(key) {
   });
   if (currentView === "look") ensureWakeLockForLook();
   else releaseWakeLock();
+  viewListeners.forEach((fn) => fn(key));
 }
 
 export function ensureWakeLockForLook() {

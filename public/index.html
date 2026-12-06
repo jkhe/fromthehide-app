@@ -22,14 +22,13 @@
 
   <header class="app-header">
     <span>from.the.hide</span>
-    <button class="settings-btn" id="settings-btn" aria-label="Settings">settings</button>
   </header>
 
   <button class="update-line" id="update-line" hidden>update available, tap to reload</button>
 
   <div class="views">
 
-    <!-- ============ LOOK ============ -->
+    <!-- ============ FIELD (was LOOK) ============ -->
     <section id="view-look" class="view active">
       <div class="lens-today-wrap">
         <button class="lens-today-link" id="lens-today-link">TODAY'S LENSES</button>
@@ -53,8 +52,22 @@
       </div>
     </section>
 
+    <!-- ============ DESK ============ -->
+    <section id="view-desk" class="view">
+      <div class="desk-title">DESK</div>
+      <div class="desk-list">
+        <button class="desk-item" id="desk-colour" data-desk="colour">COLOUR<span class="desk-item-meta">shades, pairings, street</span></button>
+        <button class="desk-item" id="desk-log" data-desk="log">LOG<span class="desk-item-meta">shades and notes from walks</span></button>
+        <button class="desk-item" id="desk-locations" data-desk="locations">LOCATIONS AND HIDES<span class="desk-item-meta">places, sessions, hides, photos</span></button>
+        <button class="desk-item" id="desk-lenses" data-desk="lens">LENSES<span class="desk-item-meta">what each lens is for</span></button>
+        <button class="desk-item" id="desk-review" data-desk="review">REVIEW<span class="desk-item-meta">flagged prompts, one at a time</span></button>
+        <button class="desk-item" id="desk-settings" data-desk="settings">SETTINGS<span class="desk-item-meta">lenses, decks, notifications, backup</span></button>
+      </div>
+    </section>
+
     <!-- ============ COLOUR ============ -->
     <section id="view-colour" class="view">
+      <button class="desk-back" data-desk-back>&lsaquo; DESK</button>
       <div class="colour-framing">STUDY, NOT A SHOOTING LIST — BUILD THE EYE BEFORE YOU GO OUT.</div>
 
       <nav class="colour-subnav">
@@ -88,11 +101,13 @@
 
     <!-- ============ LENS ============ -->
     <section id="view-lens" class="view">
+      <button class="desk-back" data-desk-back>&lsaquo; DESK</button>
       <div id="lens-list"></div>
     </section>
 
     <!-- ============ LOG ============ -->
     <section id="view-log" class="view">
+      <button class="desk-back" data-desk-back>&lsaquo; DESK</button>
       <div class="log-input-row">
         <div class="log-shade-wrap">
           <input type="text" id="log-shade-input" class="field" placeholder="shade" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -110,6 +125,7 @@
 
     <!-- ============ LOCATIONS ============ -->
     <section id="view-locations" class="view">
+      <button class="desk-back" data-desk-back>&lsaquo; DESK</button>
       <nav class="colour-subnav">
         <button class="loc-subnav-btn active" data-locsubview="all">ALL</button>
         <button class="loc-subnav-btn" data-locsubview="hides">HIDES</button>
@@ -151,11 +167,8 @@
   </div>
 
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-view="look">LOOK</button>
-    <button class="nav-btn" data-view="colour">COLOUR</button>
-    <button class="nav-btn" data-view="lens">LENS</button>
-    <button class="nav-btn" data-view="log">LOG</button>
-    <button class="nav-btn" data-view="locations">LOCATIONS</button>
+    <button class="nav-btn active" data-view="look">FIELD</button>
+    <button class="nav-btn" data-view="desk">DESK</button>
   </nav>
 
 </div>

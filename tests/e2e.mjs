@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { v0Fixture } from "./fixtures-v0.mjs";
+import { goTo } from "./nav-helper.mjs";
 
 const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { webkit, chromium, devices } = require("playwright");
@@ -58,9 +59,10 @@ async function freshPage(seed) {
   return { ctx, page, errors };
 }
 
-const nav = (page, view) => page.click('.nav-btn[data-view="' + view + '"]');
-const openSettings = (page) => page.click("#settings-btn");
-const closeSettings = (page) => page.click("#settings-close");
+const nav = (page, view) => goTo(page, view);
+const openSettings = (page) => goTo(page, "settings");
+/* Settings opens from DESK, so closing it lands on the DESK list; go back to FIELD */
+const closeSettings = async (page) => { await page.click("#settings-close"); await goTo(page, "look"); };
 
 /* ---------- migration from real-shaped old data ---------- */
 const fixture = v0Fixture();
@@ -499,7 +501,7 @@ await ctx.close();
 await step("import into an empty phone: counts, then replace", async () => {
   const fresh = await freshPage({});
   const p2 = fresh.page;
-  await p2.click("#settings-btn");
+  await goTo(p2, "settings", "click");
   const file = path.join(process.env.TMPDIR || "/tmp", "fth-e2e-backup.json");
   fs.writeFileSync(file, exported);
   await p2.setInputFiles("#import-file", file);
@@ -513,11 +515,11 @@ await step("import into an empty phone: counts, then replace", async () => {
   await shot(p2, "19-import");
   await Promise.all([p2.waitForNavigation(), p2.locator(".import-summary button", { hasText: "REPLACE" }).click()]);
   await p2.waitForSelector("#look-body > *");
-  await p2.click('.nav-btn[data-view="log"]');
+  await goTo(p2, "log", "click");
   assert.match(await p2.locator("#log-list").innerText(), /Peacock \+ Rust/);
   const snap = await p2.evaluate(() => !!localStorage.getItem("fth-pre-import-snapshot"));
   assert.ok(snap);
-  await p2.click('.nav-btn[data-view="locations"]');
+  await goTo(p2, "locations", "click");
   await p2.locator(".location-name-zone", { hasText: /^Brockley$/ }).click();
   assert.match(await p2.locator("#location-detail-overlay").innerText(), /back light at 3pm/);
   assert.deepEqual(fresh.errors, []);
@@ -529,7 +531,7 @@ await step("import merge twice adds nothing twice", async () => {
   const p3 = fresh.page;
   const file = path.join(process.env.TMPDIR || "/tmp", "fth-e2e-backup.json");
   for (let i = 0; i < 2; i++) {
-    await p3.click("#settings-btn");
+    await goTo(p3, "settings", "click");
     await p3.setInputFiles("#import-file", file);
     await p3.waitForSelector(".import-summary");
     await Promise.all([p3.waitForNavigation(), p3.locator(".import-summary button", { hasText: "MERGE" }).click()]);

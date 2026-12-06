@@ -8,6 +8,7 @@ import path from "node:path";
 import http from "node:http";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { goTo } from "./nav-helper.mjs";
 
 const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { chromium, devices } = require("playwright");
@@ -73,14 +74,14 @@ await step("works fully offline: reload, draw, colour, log, locations", async ()
   await page.reload();
   await page.waitForSelector("#look-container-text");
   await page.click("#look-next-btn");
-  await page.click('.nav-btn[data-view="colour"]');
+  await goTo(page, "colour", "click");
   await page.click('.subnav-btn[data-subview="pairings"]');
   await page.click("#new-pairing-btn");
-  await page.click('.nav-btn[data-view="log"]');
+  await goTo(page, "log", "click");
   await page.fill("#log-shade-input", "Rust");
   await page.click("#log-add-btn");
   assert.match(await page.locator("#log-list").innerText(), /Rust/);
-  await page.click('.nav-btn[data-view="locations"]');
+  await goTo(page, "locations", "click");
   assert.match(await page.locator("#locations-sections").innerText(), /Brockley/);
   await page.goto(BASE + "/?c=core-c010&a=core-a001");
   await page.waitForSelector("#look-container-text");

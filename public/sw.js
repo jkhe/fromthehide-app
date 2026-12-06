@@ -2,7 +2,7 @@
    Bump CACHE_NAME (and APP_VERSION in js/app.js) on every release: that is
    what makes the "update available, tap to reload" line appear. */
 
-var CACHE_NAME = "from-the-hide-v30";
+var CACHE_NAME = "from-the-hide-v31";
 
 var ASSETS = [
   "./",

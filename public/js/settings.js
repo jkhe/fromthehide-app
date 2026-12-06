@@ -12,7 +12,7 @@ import {
   DAYS, isStandalone, isIOS, isSupported, permission, weeklySettings, randomSettings,
   getPushState, enablePush, pushDiagnostics, saveNotifSettings, sendTest, disablePush, syncDecks
 } from "./push.js";
-import { openSheet, closeSheet } from "./nav.js";
+import { openSheet, closeSheet, registerDeskAction } from "./nav.js";
 import { randomSummary } from "./notify-settings.js";
 
 function el(tag, cls, text) {
@@ -214,12 +214,14 @@ function renderReviewRow(listEl) {
   row.appendChild(main);
   const btn = el("button", "switch", p.reviewed >= p.total ? "DONE" : "REVIEW");
   btn.id = "review-open-btn";
-  btn.addEventListener("click", () => {
-    renderReview();
-    openSheet(document.getElementById("review"));
-  });
+  btn.addEventListener("click", openReview);
   row.appendChild(btn);
   listEl.appendChild(row);
+}
+
+function openReview() {
+  renderReview();
+  openSheet(document.getElementById("review"));
 }
 
 function renderReview(message) {
@@ -715,7 +717,7 @@ function wireBackup() {
 
 export function initSettings(version) {
   const sheet = document.getElementById("settings");
-  document.getElementById("settings-btn").addEventListener("click", () => {
+  registerDeskAction("settings", () => {
     renderLensList();
     renderDecks();
     renderNotifications();
@@ -724,6 +726,7 @@ export function initSettings(version) {
     document.getElementById("import-panel").innerHTML = "";
     openSheet(sheet);
   });
+  registerDeskAction("review", openReview);
   document.getElementById("settings-close").addEventListener("click", () => closeSheet(sheet));
   document.getElementById("lens-add-btn").addEventListener("click", () => openLensEditor(null));
   document.getElementById("settings-version").textContent = "from.the.hide · version " + version;

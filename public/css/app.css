@@ -965,25 +965,6 @@ body {
   position: relative;
 }
 
-.settings-btn {
-  position: absolute;
-  right: 8px;
-  bottom: 0;
-  background: none;
-  border: none;
-  font-family: inherit;
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: #888;
-  text-transform: lowercase;
-  padding: 10px 12px;
-  min-height: 34px;
-}
-
-.settings-btn:active {
-  color: #ddd;
-}
-
 /* ---------- Update available line ---------- */
 .update-line {
   flex: 0 0 auto;
@@ -1996,4 +1977,62 @@ input, textarea {
 
 .photo-result:empty {
   display: none;
+}
+
+/* ---------- DESK list ---------- */
+.desk-title {
+  font-size: 11px;
+  letter-spacing: 4px;
+  color: #ccc;
+  padding: 18px 20px 8px;
+}
+
+.desk-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.desk-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid #1a1a1a;
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #ccc;
+  text-align: left;
+  padding: 18px 20px;
+  min-height: 56px;
+}
+
+.desk-item:active {
+  background: #151515;
+}
+
+.desk-item-meta {
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: #777;
+  text-transform: none;
+}
+
+.desk-back {
+  display: block;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #888;
+  padding: 12px 20px 6px;
+  min-height: 40px;
+  text-align: left;
+}
+
+.desk-back:active {
+  color: #ddd;
 }

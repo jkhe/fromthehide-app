@@ -190,6 +190,19 @@ function flash(btn) {
   setTimeout(() => { btn.style.color = ""; }, 500);
 }
 
+/* ---------- today's lenses: compact control on FIELD ---------- */
+export function lensSummary(lenses, selectedIds) {
+  const out = lenses.filter((l) => selectedIds.indexOf(l.id) !== -1);
+  if (out.length === 0) return "NO LENSES OUT";
+  if (out.length === lenses.length) return "ALL LENSES OUT";
+  return out.map((l) => (l.focal ? l.focal + "mm" : l.name)).join(" · ");
+}
+
+function renderLensSummary() {
+  const btn = document.getElementById("lens-today-link");
+  if (btn) btn.textContent = "LENSES: " + lensSummary(getLenses(), loadSelectedLensIds());
+}
+
 /* ---------- today's lenses overlay ---------- */
 function renderLensOverlay(listEl) {
   const selected = loadSelectedLensIds();
@@ -319,7 +332,10 @@ export function initLook(opts) {
   });
   document.getElementById("lens-overlay-done-btn").addEventListener("click", () => {
     overlayEl.classList.remove("active");
+    renderLensSummary();
   });
+  renderLensSummary();
+  on("lenses-changed", renderLensSummary);
 
   /* walked-past banner */
   const bannerEl = document.getElementById("walked-banner");

@@ -20,7 +20,8 @@ public/                  the app (served as static files)
     store.js             localStorage helpers, dates, tiny event bus
     engine.js            prompt engine (pure; also used by the server)
     decks.js             loads decks/*.json, enabled-deck setting
-    look.js              LOOK
+    nav.js               bottom menu (FIELD, DESK), the DESK list, wake lock on FIELD
+    look.js              FIELD (the old LOOK screen; still view-look inside)
     colour.js            COLOUR: SHADES, PAIRINGS, STREET, pairing study view
     colour-math.js       temperature/brightness statements, CIELAB, push/pull wording
     lens.js, lenses.js   LENS tab and lens records

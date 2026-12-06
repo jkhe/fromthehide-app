@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { v0Fixture } from "./fixtures-v0.mjs";
+import { goTo } from "./nav-helper.mjs";
 
 const require = createRequire(process.env.PW_FROM || import.meta.url);
 const { chromium, devices } = require("playwright");
@@ -39,7 +40,7 @@ const c2 = await browser.newContext(opts);
 const p2 = await c2.newPage();
 await p2.goto(NEW + "/");
 await p2.waitForSelector("#look-body > *");
-await p2.click("#settings-btn");
+await goTo(p2, "settings", "click");
 await p2.setInputFiles("#import-file", file);
 await p2.waitForSelector(".import-summary");
 const t = await p2.locator(".import-summary").innerText();

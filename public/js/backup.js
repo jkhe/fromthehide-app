@@ -13,8 +13,9 @@ import { SEED_HIDES } from "./data.js";
 
 export const PRE_IMPORT_SNAPSHOT_KEY = "fth-pre-import-snapshot";
 
-/* Keys that belong to this device and are never taken from a backup. */
-const DEVICE_KEYS = [KEYS.push, KEYS.lastBackup, PRE_IMPORT_SNAPSHOT_KEY];
+/* Keys that belong to this device and are never taken from a backup.
+   fth-weather is only a cache of the forecast, so it is left out of backups too. */
+const DEVICE_KEYS = [KEYS.push, KEYS.lastBackup, PRE_IMPORT_SNAPSHOT_KEY, KEYS.weather];
 
 function parse(raw, fallback) {
   if (raw === undefined || raw === null) return fallback;
@@ -36,7 +37,13 @@ export function backupFilename(date) {
   return "from-the-hide-backup-" + d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day + ".json";
 }
 
+/* caches that are rebuilt on their own and aren't worth a place in a backup file */
+const NOT_EXPORTED = [KEYS.weather];
+
 export function buildBackup(map, now) {
+  const data = {};
+  Object.keys(map).forEach((k) => { if (NOT_EXPORTED.indexOf(k) === -1) data[k] = map[k]; });
+  map = data;
   return {
     app: "from.the.hide",
     format: 1,

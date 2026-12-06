@@ -285,7 +285,8 @@ async function openHides(page) {
 {
   const { ctx, page, errors } = await freshPage({ "fth-decks-enabled": '["core"]' });
   const offsite = [];
-  page.on("request", (r) => { if (!/^(http:\/\/127\.0\.0\.1|blob:|data:)/.test(r.url())) offsite.push(r.url()); });
+  /* the forecast is the one request that leaves the phone, and it carries nothing of yours */
+  page.on("request", (r) => { if (!/^(http:\/\/127\.0\.0\.1|blob:|data:|https:\/\/api\.open-meteo\.com\/v1\/forecast\?latitude=51\.4613&longitude=-0\.0386&)/.test(r.url())) offsite.push(r.url()); });
   await page.evaluate((g) => localStorage.setItem("fth-location-geo", JSON.stringify({ brockley: { lat: g.lat, lon: g.lon, at: 1 } })), BROCKLEY);
   await page.reload();
   await page.waitForSelector("#look-body > *");

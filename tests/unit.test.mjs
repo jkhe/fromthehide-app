@@ -396,3 +396,14 @@ test("backup: review decisions merge, local decision wins", () => {
   assert.equal(r.decisions["core-c003"].d, "keep");
   assert.deepEqual(r.later, ["core-c002", "core-c004"]);
 });
+
+test("offline: every app file under public/js and public/decks is precached by the service worker", () => {
+  const sw = fs.readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? walk(dir + "/" + e.name) : [dir + "/" + e.name]);
+  const root = new URL("../public", import.meta.url).pathname;
+  walk(root + "/js").concat(walk(root + "/decks")).forEach((f) => {
+    const rel = "./" + f.slice(root.length + 1);
+    assert.ok(sw.indexOf('"' + rel + '"') !== -1, rel + " is not in ASSETS in sw.js");
+  });
+});

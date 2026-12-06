@@ -31,6 +31,7 @@
     <!-- ============ FIELD (was LOOK) ============ -->
     <section id="view-look" class="view active">
       <div class="lens-today-wrap">
+        <button class="conditions-strip" id="conditions-strip" aria-label="Conditions today"></button>
         <button class="lens-today-link" id="lens-today-link">TODAY'S LENSES</button>
         <div class="session-counter" id="session-counter"></div>
       </div>
@@ -290,6 +291,12 @@
 
     <div class="settings-version" id="settings-version"></div>
   </div>
+</div>
+
+<!-- CONDITIONS (from the strip on FIELD) -->
+<div class="sheet" id="conditions-sheet">
+  <button class="sheet-close" id="conditions-close" aria-label="Close">&times;</button>
+  <div class="sheet-scroll" id="conditions-body"></div>
 </div>
 
 <!-- Prompt review (from Settings > Decks) -->

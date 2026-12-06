@@ -11,9 +11,11 @@ import { initLocations } from "./locations.js";
 import { initSettings } from "./settings.js";
 import { loadReview } from "./review.js";
 import { registerViews, switchView, ensureWakeLockForLook } from "./nav.js";
+import { initWeather } from "./weather.js";
+import { initConditionsView } from "./conditions-view.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "31";
+export const APP_VERSION = "32";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {
@@ -105,6 +107,8 @@ async function start() {
   }
 
   registerViews();
+  initConditionsView();
+  initWeather();
   initLog();
   initLook({ goToShade: (name, hex) => goToShadeInColour(name, hex, switchView) });
   initColour();

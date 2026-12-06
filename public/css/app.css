@@ -2036,3 +2036,109 @@ input, textarea {
 .desk-back:active {
   color: #ddd;
 }
+
+/* ---------- CONDITIONS: strip on FIELD and the hour-by-hour view ---------- */
+.conditions-strip {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.3px;
+  color: #aaa;
+  padding: 6px 24px 4px;
+  min-height: 34px;
+  text-align: center;
+}
+
+.conditions-strip:empty {
+  display: none;
+}
+
+.conditions-strip:active {
+  color: #eee;
+}
+
+.cond-title {
+  padding: 0 0 10px;
+}
+
+.cond-now {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #ddd;
+  margin-bottom: 8px;
+}
+
+.cond-status {
+  font-size: 11px;
+  color: #777;
+}
+
+.cond-day {
+  border-top: 1px solid #1a1a1a;
+  padding-top: 16px;
+}
+
+.cond-day .family-label,
+.cond-hides .family-label {
+  color: #aaa;
+  margin-bottom: 8px;
+}
+
+.cond-day-summary {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #bbb;
+  margin-bottom: 10px;
+}
+
+.cond-hours {
+  display: flex;
+  flex-direction: column;
+}
+
+.cond-hour {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 5px 0;
+  border-bottom: 1px solid #151515;
+}
+
+.cond-hour-time {
+  flex: 0 0 44px;
+  font-size: 11px;
+  color: #777;
+  font-variant-numeric: tabular-nums;
+}
+
+.cond-hour-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.cond-tag {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #999;
+}
+
+.cond-sun { color: #e8d9a8; }
+.cond-broken { color: #c9c0a0; }
+.cond-flat { color: #888; }
+.cond-dark { color: #555; }
+.cond-low-sun { color: #d9a877; }
+.cond-rain, .cond-just-rained { color: #8fb0c9; }
+.cond-mist { color: #b0b8bf; }
+
+.cond-credit {
+  font-size: 11px;
+  line-height: 1.55;
+  color: #666;
+  border-top: 1px solid #1a1a1a;
+  padding-top: 16px;
+}

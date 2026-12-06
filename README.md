@@ -30,6 +30,10 @@ public/                  the app (served as static files)
     photos.js            photo store (IndexedDB), distances, Apple Maps links, session length
     photo-import.js      IMPORT PHONE PHOTOS: one suggestion per photo, each confirmed
     vendor/exif-lite.js  small EXIF reader (JPEG and HEIC: GPS, date, orientation)
+    vendor/suncalc.js    SunCalc 2.1.4 (BSD-2), unchanged: sun position, sunrise, sunset, offline
+    conditions.js        CONDITIONS (LIGHT, WET, MIST) hour by hour and in plain words (shared with the server)
+    weather.js           the Open-Meteo forecast on the phone: fetch, cache, status
+    conditions-view.js   the CONDITIONS strip on FIELD and the hour-by-hour view
     settings.js          SETTINGS: lenses, decks, notifications, backup
     backup.js            export / import (merge or replace)
     push.js              Web Push, client side
@@ -83,6 +87,7 @@ gets a stable id, so photos can be linked to it) copies `fth-hides` to
 | `fth-pairs-notfit` | `[{ c, a, at }]` container + attention pairs never drawn together (DOESN'T FIT) |
 | `fth-review` | `{ decisions: { id: { d: "keep"/"retire", at } }, later: [id] }` prompt REVIEW |
 | `fth-push`, `fth-last-backup` | this device only; never taken from a backup |
+| `fth-weather` | cached forecast `{ fetchedAt, time: [ms], cloud_cover, sunshine_duration, … }`; not in backups |
 
 **Backups.** Settings > Backup > EXPORT writes `from-the-hide-backup-YYYY-MM-DD.json`
 (the share sheet on iPhone): `{ app, format, exportedAt, schemaVersion, data: { key: rawString } }`.
@@ -132,6 +137,40 @@ duration you typed is never changed. "open in Maps" links go to
   attention, so it never runs out.
 - To add a deck: add the file, list it in `decks/index.json`, and add it to
   `ASSETS` in `sw.js` so it works offline.
+
+## Conditions
+
+FIELD starts with one plain line, e.g. "Rain until 13:00, then broken sun on wet
+ground. Low sun from 14:40. Sunset 15:53." Tapping it opens today and the next 6
+days hour by hour.
+
+- **Sun**: `vendor/suncalc.js`, worked out on the phone, so it works offline.
+  Checked against timeanddate.com for London within 2 minutes, both sides of the
+  clock changes (`tests/conditions.test.mjs`).
+- **Weather**: Open-Meteo's hourly forecast for one point (`WEATHER_POINT`, Brockley),
+  yesterday to 6 days ahead, no API key. Fetched on opening the app when the cache is
+  over an hour old, kept in `fth-weather`, used from the cache when it can't update
+  (the view says when it was last updated). Open-Meteo's free API is for
+  non-commercial use (no ads, no subscriptions), up to 10,000 calls a day, data under
+  CC BY 4.0: the credit is at the foot of the CONDITIONS view.
+- Each hour gets CONDITIONS in three parts. Thresholds are named constants at the top
+  of `public/js/conditions.js`:
+
+| | | constant |
+|---|---|---|
+| LIGHT: DARK | sun below -0.833 degrees (sunrise/sunset) | `SUN_UP_DEG` |
+| LIGHT: SUN | at least 60% of the hour's daylight has bright sun (Open-Meteo `sunshine_duration`) | `SUN_MIN_SHARE` |
+| LIGHT: BROKEN | 15-60% | `BROKEN_MIN_SHARE` |
+| LIGHT: FLAT | under 15% | |
+| near the horizon | when the sun stays under 6 degrees all hour, sunshine under-reads, so LIGHT comes from cloud cover: up to 30% SUN, up to 75% BROKEN, else FLAT | `SUNSHINE_RELIABLE_ALT_DEG`, `CLEAR_CLOUD_PCT`, `BROKEN_CLOUD_PCT` |
+| LOW SUN | sun up and at or below 12 degrees | `LOW_SUN_DEG` |
+| WET: RAIN | 0.2 mm or more in the hour, or a rain, drizzle, shower, snow or thunder code | `RAIN_MIN_MM`, `PRECIP_CODES` |
+| WET: JUST RAINED | dry now, rain in the previous 2 hours | `JUST_RAINED_HOURS` |
+| MIST | visibility under 2,000 m, or fog codes 45/48 | `MIST_VISIBILITY_M`, `FOG_CODES` |
+
+  Open-Meteo's sums (sunshine, rain) cover the hour before their timestamp, so the hour
+  13:00-14:00 reads the 14:00 row; cloud cover and visibility are read at 13:00.
+  Without a forecast, DARK and LOW SUN still come from the sun.
 
 ## Prompt review and decisions
 

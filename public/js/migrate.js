@@ -42,7 +42,8 @@ export const KEYS = {
   retired: "fth-prompts-retired",
   notFit: "fth-pairs-notfit",
   review: "fth-review",
-  locationGeo: "fth-location-geo"
+  locationGeo: "fth-location-geo",
+  weather: "fth-weather"
 };
 
 function parse(raw, fallback) {

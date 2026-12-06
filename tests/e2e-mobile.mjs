@@ -8,9 +8,20 @@ import assert from "node:assert/strict";
 import { goTo } from "./nav-helper.mjs";
 const b = await webkit.launch();
 for (const dev of ["iPhone SE", "iPhone 13"]) {
-  const ctx = await b.newContext({ ...devices[dev] });
+  /* service workers off here so the made-up forecast below is what the page gets (e2e-sw.mjs covers the worker) */
+  const ctx = await b.newContext({ ...devices[dev], serviceWorkers: "block" });
   const page = await ctx.newPage();
   const errs = []; page.on("pageerror", (e) => errs.push(e.message));
+  /* no real weather in tests: the first phone gets no forecast at all (offline), the second a made-up one */
+  const offlineWeather = dev === "iPhone SE";
+  await page.route("https://api.open-meteo.com/**", (route) => {
+    if (offlineWeather) return route.abort();
+    const time = [], cc = [], sd = [], pr = [], wc = [], vis = [], dr = [];
+    const start = Math.floor(Date.now() / 3600000) * 3600 - 30 * 3600;
+    for (let i = 0; i < 200; i++) { time.push(start + i * 3600); cc.push(20); sd.push(3000); pr.push(0); wc.push(1); vis.push(20000); dr.push(300); }
+    route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ hourly: { time: time, cloud_cover: cc, sunshine_duration: sd, precipitation: pr, weather_code: wc, visibility: vis, direct_radiation: dr } }) });
+  });
   const overlays = () => page.evaluate(() => [...document.querySelectorAll(".sheet.active,.swatch-full.active,.lens-overlay.active")].map((e) => e.id));
   const view = () => page.evaluate(() => document.querySelector(".view.active").id);
   await page.goto(BASE + "/");
@@ -40,6 +51,18 @@ for (const dev of ["iPhone SE", "iPhone 13"]) {
   await goTo(page, "settings", "tap");
   await goTo(page, "lens", "tap");
   assert.deepEqual(await overlays(), []); assert.equal(await view(), "view-lens");
+  await goTo(page, "field", "tap");
+  // CONDITIONS: one line on FIELD; tapping it opens today and the next 6 days
+  await page.waitForFunction(() => /Sunset|Sunrise/.test(document.getElementById("conditions-strip").textContent));
+  await page.waitForFunction((off) => off || !/No forecast/.test(document.getElementById("conditions-strip").textContent), offlineWeather);
+  await page.tap("#conditions-strip");
+  assert.deepEqual(await overlays(), ["conditions-sheet"]);
+  assert.equal(await page.locator("#conditions-body .cond-day").count(), 7);
+  const status = await page.locator("#conditions-body .cond-status").innerText();
+  assert.match(status, offlineWeather ? /Couldn't get the forecast/ : /Forecast updated/);
+  if (!offlineWeather) assert.match(await page.locator("#conditions-body .cond-hours").first().innerText(), /SUN/);
+  await page.tap("#conditions-close");
+  assert.deepEqual(await overlays(), []);
   // FIELD and DESK: two menu items; every old screen is one tap from DESK, with a way back
   assert.deepEqual(await page.$$eval(".nav-btn", (bs) => bs.map((x) => x.textContent)), ["FIELD", "DESK"]);
   for (const [item, viewId] of [["colour", "view-colour"], ["log", "view-log"], ["locations", "view-locations"], ["lens", "view-lens"]]) {

@@ -93,7 +93,7 @@ gets a stable id, so photos can be linked to it) copies `fth-hides` to
 | `fth-review` | `{ decisions: { id: { d: "keep"/"retire", at } }, later: [id] }` prompt REVIEW |
 | `fth-condition-tags` | `{ decisions: { id: { tags: ["NEEDS SUN", …], at } }, later: [id] }` your condition tags (`[]` = ANY) |
 | `fth-push`, `fth-last-backup` | this device only; never taken from a backup |
-| `fth-weather` | cached forecast `{ fetchedAt, time: [ms], cloud_cover, sunshine_duration, … }`; not in backups |
+| `fth-weather` | cached forecast `{ fetchedAt, time: [ms], cloud_cover, direct_radiation, … }`; not in backups |
 | `fth-buildings` | `{ hideId: { fetchedAt, lat, lon, buildings: [{ h, src, pts }], counts } }` OpenStreetMap outlines per set-up hide; not in backups |
 | `fth-usage` | `{ start: "YYYY-MM-DD", days: { "YYYY-MM-DD": { key: n } } }` usage counts, this phone only; in EXPORT (a merge keeps this phone's) |
 
@@ -174,16 +174,16 @@ days hour by hour.
 | | | constant |
 |---|---|---|
 | LIGHT: DARK | sun below -0.833 degrees (sunrise/sunset) | `SUN_UP_DEG` |
-| LIGHT: SUN | at least 60% of the hour's daylight has bright sun (Open-Meteo `sunshine_duration`) | `SUN_MIN_SHARE` |
-| LIGHT: BROKEN | 15-60% | `BROKEN_MIN_SHARE` |
-| LIGHT: FLAT | under 15% | |
-| near the horizon | when the sun stays under 6 degrees all hour, sunshine under-reads, so LIGHT comes from cloud cover: up to 30% SUN, up to 75% BROKEN, else FLAT | `SUNSHINE_RELIABLE_ALT_DEG`, `CLEAR_CLOUD_PCT`, `BROKEN_CLOUD_PCT` |
+| LIGHT | the duller of two readings: direct sun and cloud cover | |
+| direct sun | Open-Meteo `direct_radiation` for the hour against a clear sky with the sun at the same height: half or more SUN, a quarter to a half BROKEN, under a quarter FLAT | `SUN_MIN_BEAM`, `BROKEN_MIN_BEAM` |
+| cloud cover | up to 30% SUN, up to 75% BROKEN, over 75% FLAT | `CLEAR_CLOUD_PCT`, `BROKEN_CLOUD_PCT` |
+| near the horizon | when the sun stays under 6 degrees all hour, the clear-sky figure is too small to compare with, so LIGHT comes from cloud cover alone | `BEAM_RELIABLE_ALT_DEG` |
 | LOW SUN | sun up and at or below 12 degrees | `LOW_SUN_DEG` |
 | WET: RAIN | 0.2 mm or more in the hour, or a rain, drizzle, shower, snow or thunder code | `RAIN_MIN_MM`, `PRECIP_CODES` |
 | WET: JUST RAINED | dry now, rain in the previous 2 hours | `JUST_RAINED_HOURS` |
 | MIST | visibility under 2,000 m, or fog codes 45/48 | `MIST_VISIBILITY_M`, `FOG_CODES` |
 
-  Open-Meteo's sums (sunshine, rain) cover the hour before their timestamp, so the hour
+  Open-Meteo's sums (direct sun, rain) cover the hour before their timestamp, so the hour
   13:00-14:00 reads the 14:00 row; cloud cover and visibility are read at 13:00.
   Without a forecast, DARK and LOW SUN still come from the sun.
 

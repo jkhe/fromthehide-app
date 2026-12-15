@@ -16,11 +16,11 @@ for (const dev of ["iPhone SE", "iPhone 13"]) {
   const offlineWeather = dev === "iPhone SE";
   await page.route("https://api.open-meteo.com/**", (route) => {
     if (offlineWeather) return route.abort();
-    const time = [], cc = [], sd = [], pr = [], wc = [], vis = [], dr = [];
+    const time = [], cc = [], pr = [], wc = [], vis = [], dr = [];
     const start = Math.floor(Date.now() / 3600000) * 3600 - 30 * 3600;
-    for (let i = 0; i < 200; i++) { time.push(start + i * 3600); cc.push(20); sd.push(3000); pr.push(0); wc.push(1); vis.push(20000); dr.push(300); }
+    for (let i = 0; i < 200; i++) { time.push(start + i * 3600); cc.push(20); pr.push(0); wc.push(1); vis.push(20000); dr.push(1000); }
     route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({ hourly: { time: time, cloud_cover: cc, sunshine_duration: sd, precipitation: pr, weather_code: wc, visibility: vis, direct_radiation: dr } }) });
+      body: JSON.stringify({ hourly: { time: time, cloud_cover: cc, precipitation: pr, weather_code: wc, visibility: vis, direct_radiation: dr } }) });
   });
   const overlays = () => page.evaluate(() => [...document.querySelectorAll(".sheet.active,.swatch-full.active")].map((e) => e.id));
   const view = () => page.evaluate(() => document.querySelector(".view.active").id);

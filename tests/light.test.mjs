@@ -168,7 +168,7 @@ function sunnyWeather(fromDateKey, days, rows) {
   C.WEATHER_VARS.forEach((k) => { w[k] = []; });
   for (let d = -1; d <= days; d++) {
     C.hourStarts(C.addDays(fromDateKey, d)).forEach((t) => {
-      const r = Object.assign({ cloud_cover: 5, sunshine_duration: 3600, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 400 }, rows || {});
+      const r = Object.assign({ cloud_cover: 5, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 400 }, rows || {});
       w.time.push(t);
       C.WEATHER_VARS.forEach((k) => w[k].push(r[k]));
     });
@@ -220,7 +220,7 @@ test("server: a window starting within the hour with sun forecast is announced; 
   /* already announced today: not again */
   assert.equal(lightCandidate([withEdge], ["edge"], sunny, now), null);
   /* overcast: nothing */
-  assert.equal(lightCandidate([withEdge], [], sunnyWeather(day, 2, { sunshine_duration: 0, cloud_cover: 100, direct_radiation: 0 }), now), null);
+  assert.equal(lightCandidate([withEdge], [], sunnyWeather(day, 2, { direct_radiation: 0, cloud_cover: 100, direct_radiation: 0 }), now), null);
   /* no forecast: nothing */
   assert.equal(lightCandidate([withEdge], [], null, now), null);
   /* too early */
@@ -242,7 +242,7 @@ test("server: the forecast is fetched at most once an hour and kept when a fetch
   const kv = new Map();
   const env = { FTH_KV: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); } } };
   let calls = 0;
-  const hourly = { time: [1796540400], cloud_cover: [5], precipitation: [0], sunshine_duration: [3600], weather_code: [0], visibility: [30000], direct_radiation: [300] };
+  const hourly = { time: [1796540400], cloud_cover: [5], precipitation: [0], weather_code: [0], visibility: [30000], direct_radiation: [300] };
   const ok = async (url) => { calls++; assert.match(url, /^https:\/\/api\.open-meteo\.com\/v1\/forecast\?/); return new Response(JSON.stringify({ hourly: hourly })); };
   const fail = async () => { calls++; throw new Error("offline"); };
   const t0 = Date.UTC(2026, 11, 12, 9);
@@ -299,7 +299,7 @@ test("cron: one LIGHT WINDOW a day per hide, inside the notification window, wit
   assert.equal(off.sent.length, 0);
   assert.equal(off.fetches, 0);
   /* overcast: none */
-  const grey = await cronDay({ random: { enabled: false }, weekly: { enabled: false }, lightHides: [hide] }, day, { sunshine_duration: 0, cloud_cover: 100, direct_radiation: 0 });
+  const grey = await cronDay({ random: { enabled: false }, weekly: { enabled: false }, lightHides: [hide] }, day, { direct_radiation: 0, cloud_cover: 100, direct_radiation: 0 });
   assert.equal(grey.sent.length, 0);
 });
 

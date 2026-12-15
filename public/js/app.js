@@ -20,7 +20,7 @@ import { onViewShown, getCurrentView } from "./nav.js";
 import { on } from "./store.js";
 
 /* Keep in step with CACHE_NAME in sw.js. */
-export const APP_VERSION = "37";
+export const APP_VERSION = "38";
 
 function requestPersistence() {
   if (navigator.storage && navigator.storage.persist) {

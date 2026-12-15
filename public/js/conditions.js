@@ -21,17 +21,19 @@ export const SUN_UP_DEG = -0.833;
    about 15 degrees in December and 62 in June, so in deep winter most of the day is low. */
 export const LOW_SUN_DEG = 12;
 
-/* LIGHT from Open-Meteo's sunshine_duration (seconds of bright direct sun in the hour,
-   measured as direct normal irradiance over 120 W/m2), as a share of the hour's daylight */
-export const SUN_MIN_SHARE = 0.6;      /* SUN: at least 60% of the daylight in the hour is sunny */
-export const BROKEN_MIN_SHARE = 0.15;  /* BROKEN: 15-60%; below that, FLAT */
-/* Near the horizon sunshine_duration under-reads (the 120 W/m2 bar is hard to reach through
-   that much air), so when the sun stays below this altitude for the whole hour, or there is
-   too little daylight in the hour to judge, LIGHT comes from cloud cover instead */
-export const SUNSHINE_RELIABLE_ALT_DEG = 6;
+/* LIGHT from how strong the forecast direct sun is (Open-Meteo direct_radiation, the hour's
+   mean on flat ground) next to a clear sky with the sun at the same height, and from cloud
+   cover; LIGHT is the duller of the two. Open-Meteo's sunshine_duration is not used: on grey
+   winter days it can give a full hour of "sunshine" at 80% cloud and weak, hazy sun. */
+export const SUN_MIN_BEAM = 0.5;       /* SUN: direct sun at least half a clear sky's */
+export const BROKEN_MIN_BEAM = 0.25;   /* BROKEN: a quarter to a half; below that, FLAT */
+/* Near the horizon the clear-sky figure is too small to compare with, so when the sun stays
+   below this altitude for the whole hour, or there is too little daylight in the hour to
+   judge, LIGHT comes from cloud cover alone */
+export const BEAM_RELIABLE_ALT_DEG = 6;
 export const MIN_DAYLIGHT_SECONDS = 600;
-export const CLEAR_CLOUD_PCT = 30;     /* cloud cover up to 30%: SUN */
-export const BROKEN_CLOUD_PCT = 75;    /* 30-75%: BROKEN; over 75%: FLAT */
+export const CLEAR_CLOUD_PCT = 30;     /* cloud cover up to 30%: SUN at most */
+export const BROKEN_CLOUD_PCT = 75;    /* 30-75%: BROKEN at most; over 75%: FLAT */
 
 /* WET */
 export const RAIN_MIN_MM = 0.2;        /* RAIN: at least 0.2 mm in the hour, or a rain/drizzle/shower/snow code */
@@ -43,7 +45,7 @@ export const FOG_CODES = [45, 48];
 export const PRECIP_CODES = [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99];
 
 /* the forecast we ask for, and the variables (both the app and the worker use this) */
-export const WEATHER_VARS = ["cloud_cover", "direct_radiation", "sunshine_duration", "precipitation", "weather_code", "visibility"];
+export const WEATHER_VARS = ["cloud_cover", "direct_radiation", "precipitation", "weather_code", "visibility"];
 export function weatherUrl(point) {
   const p = point || WEATHER_POINT;
   return "https://api.open-meteo.com/v1/forecast?latitude=" + p.lat + "&longitude=" + p.lon +
@@ -171,7 +173,7 @@ function val(weather, key, i) {
   return typeof v === "number" ? v : null;
 }
 
-/* Open-Meteo's sums (sunshine, precipitation, and the weather code for precipitation) cover
+/* Open-Meteo's sums (direct radiation, precipitation, and the weather code for precipitation) cover
    the hour before their timestamp, so the hour starting at H uses the row at H+1; the
    instant values (cloud cover, visibility, fog code) use the row at H. */
 function rowsFor(weather, start) {
@@ -191,24 +193,38 @@ function isRainHour(weather, start) {
 }
 
 /* daylight seconds in the hour and the highest sun in it (5-minute samples) */
+/* direct sun on flat ground under a clear sky (W/m2), for the sun at `alt` degrees:
+   Meinel's clear-sky beam with Kasten and Young's air mass */
+function clearSkyDirect(alt) {
+  if (alt <= 0) return 0;
+  const s = Math.sin(alt * Math.PI / 180);
+  const airMass = 1 / (s + 0.50572 * Math.pow(alt + 6.07995, -1.6364));
+  return 1353 * Math.pow(0.7, Math.pow(airMass, 0.678)) * s;
+}
+
 function hourSun(start, point) {
-  let up = 0, maxAlt = -90;
+  let up = 0, maxAlt = -90, clear = 0;
   for (let k = 0; k < 12; k++) {
     const alt = sunAltitude(start + (k * 5 + 2.5) * MIN_MS, point);
     if (alt > SUN_UP_DEG) up += 300;
     if (alt > maxAlt) maxAlt = alt;
+    clear += clearSkyDirect(alt) / 12;
   }
-  return { daylight: up, maxAlt: maxAlt };
+  return { daylight: up, maxAlt: maxAlt, clearDirect: clear };
 }
+
+const LIGHT_RANK = { FLAT: 0, BROKEN: 1, SUN: 2 };
 
 function lightFromWeather(weather, start, sun) {
   const r = rowsFor(weather, start);
   const cloud = val(weather, "cloud_cover", r.iNow);
-  const sunshine = val(weather, "sunshine_duration", r.iSum);
-  const fromCloud = () => (cloud === null ? null : cloud <= CLEAR_CLOUD_PCT ? "SUN" : cloud <= BROKEN_CLOUD_PCT ? "BROKEN" : "FLAT");
-  if (sunshine === null || sun.daylight < MIN_DAYLIGHT_SECONDS || sun.maxAlt < SUNSHINE_RELIABLE_ALT_DEG) return fromCloud();
-  const share = Math.min(1, sunshine / sun.daylight);
-  return share >= SUN_MIN_SHARE ? "SUN" : share >= BROKEN_MIN_SHARE ? "BROKEN" : "FLAT";
+  const direct = val(weather, "direct_radiation", r.iSum);
+  const fromCloud = cloud === null ? null : cloud <= CLEAR_CLOUD_PCT ? "SUN" : cloud <= BROKEN_CLOUD_PCT ? "BROKEN" : "FLAT";
+  if (direct === null || sun.daylight < MIN_DAYLIGHT_SECONDS || sun.maxAlt < BEAM_RELIABLE_ALT_DEG || sun.clearDirect <= 0) return fromCloud;
+  const beam = direct / sun.clearDirect;
+  const fromBeam = beam >= SUN_MIN_BEAM ? "SUN" : beam >= BROKEN_MIN_BEAM ? "BROKEN" : "FLAT";
+  if (fromCloud === null) return fromBeam;
+  return LIGHT_RANK[fromBeam] <= LIGHT_RANK[fromCloud] ? fromBeam : fromCloud;
 }
 
 /* CONDITIONS for the hour starting at `start`:

@@ -107,9 +107,9 @@ const noForecast = async () => { throw new Error("offline"); };
 function forecastFetch(rows) {
   const start = Date.UTC(2026, 0, 1) / 1000;
   const n = 24 * 400;
-  const hourly = { time: [], cloud_cover: [], sunshine_duration: [], precipitation: [], weather_code: [], visibility: [], direct_radiation: [] };
+  const hourly = { time: [], cloud_cover: [], precipitation: [], weather_code: [], visibility: [], direct_radiation: [] };
   for (let i = 0; i < n; i++) {
-    const r = Object.assign({ cloud_cover: 10, sunshine_duration: 3600, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 300 }, rows ? rows(start * 1000 + i * 3600000) : {});
+    const r = Object.assign({ cloud_cover: 10, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 1000 }, rows ? rows(start * 1000 + i * 3600000) : {});
     hourly.time.push(start + i * 3600);
     Object.keys(r).forEach((k) => hourly[k].push(r[k]));
   }
@@ -385,7 +385,7 @@ function weatherAround(dateKey, rows) {
   C.WEATHER_VARS.forEach((k) => { w[k] = []; });
   for (let d = -1; d <= 2; d++) {
     C.hourStarts(C.addDays(dateKey, d)).forEach((t) => {
-      const r = Object.assign({ cloud_cover: 10, sunshine_duration: 3600, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 300 },
+      const r = Object.assign({ cloud_cover: 10, precipitation: 0, weather_code: 0, visibility: 30000, direct_radiation: 1000 },
         d === 0 && rows ? rows(C.londonParts(t).hour) || {} : {});
       w.time.push(t);
       C.WEATHER_VARS.forEach((k) => w[k].push(r[k]));
@@ -427,8 +427,9 @@ test("cron: CONDITIONS CHANGE inside the window, at most two a day, counted in t
   const day = "2026-12-12"; /* Saturday, 09:00-18:00; sunrise 07:55, sunset 15:52 */
   /* grey until 12:00 with mist 10:00-11:00, sun 12:00-14:00, rain 14:00-15:00, then sun */
   const w = weatherAround(day, (h) => {
-    if (h <= 12) return { cloud_cover: 100, sunshine_duration: 0, visibility: h === 10 ? 800 : 30000 };
-    if (h === 15) return { cloud_cover: 10, sunshine_duration: 0, precipitation: 1.5, weather_code: 61 };
+    if (h <= 11) return { cloud_cover: 100, direct_radiation: 0, visibility: h === 10 ? 800 : 30000 };
+    if (h === 12) return { direct_radiation: 0 }; /* clearing at 12:00 */
+    if (h === 15) return { cloud_cover: 10, direct_radiation: 0, precipitation: 1.5, weather_code: 61 };
     return null;
   });
   /* all three changes are there */

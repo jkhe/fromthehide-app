@@ -117,7 +117,7 @@ body {
   line-height: 1.55;
   color: #ccc;
   max-width: 520px;
-  font-weight: 300;
+  font-weight: 400;
 }
 
 .look-divider {
@@ -132,14 +132,14 @@ body {
   line-height: 1.55;
   color: #aaa;
   max-width: 460px;
-  font-weight: 300;
+  font-weight: 400;
 }
 
 .look-goback-heading {
   font-size: 24px;
   letter-spacing: 1px;
   color: #ccc;
-  font-weight: 300;
+  font-weight: 400;
   margin-bottom: 22px;
 }
 
@@ -148,7 +148,7 @@ body {
   line-height: 1.55;
   color: #ddd;
   max-width: 520px;
-  font-weight: 300;
+  font-weight: 400;
   margin-bottom: 22px;
 }
 
@@ -252,10 +252,10 @@ body {
   font-size: 18px;
   line-height: 1.55;
   color: #ccc;
-  font-weight: 300;
+  font-weight: 400;
 }
 
-/* --- Today's lenses link --- */
+/* --- Top of FIELD (conditions strip) --- */
 .lens-today-wrap {
   position: absolute;
   top: calc(env(safe-area-inset-top, 0px) + 10px);
@@ -263,97 +263,6 @@ body {
   right: 0;
   text-align: center;
   z-index: 4;
-}
-
-.lens-today-link {
-  background: none;
-  border: none;
-  font-family: inherit;
-  font-size: 9px;
-  letter-spacing: 2px;
-  color: #777;
-  text-transform: uppercase;
-  padding: 10px;
-}
-
-.session-counter {
-  font-size: 9px;
-  letter-spacing: 1px;
-  color: #666;
-  margin-top: 2px;
-}
-
-.lens-overlay {
-  position: fixed;
-  inset: 0 0 var(--nav-h, 0px) 0;
-  z-index: 60;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.75);
-  padding: 24px;
-}
-
-.lens-overlay.active {
-  display: flex;
-}
-
-.lens-overlay-card {
-  background: #161616;
-  border: 1px solid #2a2a2a;
-  border-radius: 4px;
-  padding: 24px 20px;
-  width: 100%;
-  max-width: 340px;
-}
-
-.lens-overlay-title {
-  font-size: 9px;
-  letter-spacing: 3px;
-  color: #777;
-  text-transform: uppercase;
-  margin-bottom: 18px;
-  text-align: center;
-}
-
-.lens-overlay-list {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 20px;
-}
-
-.lens-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 6px;
-  font-size: 14px;
-  color: #ccc;
-  border-bottom: 1px solid #1e1e1e;
-}
-
-.lens-row:last-child {
-  border-bottom: none;
-}
-
-.lens-checkbox {
-  width: 16px;
-  height: 16px;
-  accent-color: #999;
-  flex: 0 0 auto;
-}
-
-.lens-overlay-done {
-  width: 100%;
-  background: none;
-  border: 1px solid #333;
-  color: #bbb;
-  font-family: inherit;
-  font-size: 11px;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  padding: 12px 0;
-  border-radius: 3px;
 }
 
 /* --- Post-shoot "walked past" banner --- */
@@ -544,7 +453,7 @@ body {
 .swatch-full-name {
   font-size: 28px;
   letter-spacing: 1px;
-  font-weight: 300;
+  font-weight: 400;
 }
 
 .swatch-full-hex {
@@ -950,7 +859,7 @@ body {
 /* --- Location detail overlay --- */
 .location-detail-name {
   font-size: 22px;
-  font-weight: 300;
+  font-weight: 400;
   color: #fff;
   padding: 0 20px 14px;
   line-height: 1.4;
@@ -1087,7 +996,7 @@ input, textarea {
 .loc-totals-row strong {
   display: block;
   font-size: 20px;
-  font-weight: 300;
+  font-weight: 400;
   color: #eee;
   letter-spacing: 0;
 }
@@ -1175,7 +1084,7 @@ input, textarea {
 .stepper-val {
   font-size: 20px;
   color: #eee;
-  font-weight: 300;
+  font-weight: 400;
 }
 
 .session-entry {
@@ -1338,7 +1247,7 @@ input, textarea {
 /* ---------- Pairing study view ---------- */
 .pv-title {
   font-size: 15px;
-  font-weight: 300;
+  font-weight: 400;
   color: #eee;
   padding: 0 20px 4px;
 }
@@ -1719,7 +1628,7 @@ input, textarea {
 .review-text {
   font-size: 20px;
   line-height: 1.5;
-  font-weight: 300;
+  font-weight: 400;
   color: #eee;
   margin-bottom: 20px;
 }

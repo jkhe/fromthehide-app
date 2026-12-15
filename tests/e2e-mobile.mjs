@@ -22,7 +22,7 @@ for (const dev of ["iPhone SE", "iPhone 13"]) {
     route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" },
       body: JSON.stringify({ hourly: { time: time, cloud_cover: cc, sunshine_duration: sd, precipitation: pr, weather_code: wc, visibility: vis, direct_radiation: dr } }) });
   });
-  const overlays = () => page.evaluate(() => [...document.querySelectorAll(".sheet.active,.swatch-full.active,.lens-overlay.active")].map((e) => e.id));
+  const overlays = () => page.evaluate(() => [...document.querySelectorAll(".sheet.active,.swatch-full.active")].map((e) => e.id));
   const view = () => page.evaluate(() => document.querySelector(".view.active").id);
   await page.goto(BASE + "/");
   await page.waitForSelector("#look-body > *");

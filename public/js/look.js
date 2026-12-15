@@ -1,10 +1,10 @@
 /* LOOK tab. Behaviour carried over from the original app. */
 
-import { KEYS, getObject, setJSON, getRaw, setRaw, localDateKey, on } from "./store.js";
+import { KEYS, getObject, setJSON, getRaw, setRaw, on } from "./store.js";
 import { SHADE_BY_NAME, SHADE_NAME_REGEX } from "./data.js";
 import { drawPair, applyFeedback, findPrompt } from "./engine.js";
 import { getPools, getDecks } from "./decks.js";
-import { getLenses, loadSelectedLensIds, saveSelectedLensIds, activePaces } from "./lenses.js";
+import { loadSelectedLensIds, activePaces } from "./lenses.js";
 import { getLogEntries, saveLogEntries, addLogEntry, entryShadeLabel } from "./log.js";
 import { ensureWakeLockForLook, getCurrentView, onViewShown } from "./nav.js";
 import { count } from "./usage.js";
@@ -26,28 +26,6 @@ let goToShade = function () {};
 /* ---------- scores ---------- */
 function loadScores() {
   return getObject(KEYS.scores);
-}
-
-/* ---------- session counter ---------- */
-export function ordinalSuffix(n) {
-  const j = n % 10, k = n % 100;
-  if (j === 1 && k !== 11) return n + "st";
-  if (j === 2 && k !== 12) return n + "nd";
-  if (j === 3 && k !== 13) return n + "rd";
-  return n + "th";
-}
-
-function bumpAndLoadSessionCount() {
-  const today = localDateKey();
-  const lastOpened = getRaw(KEYS.lastOpened);
-  let count = parseInt(getRaw(KEYS.sessionCount), 10);
-  if (isNaN(count)) count = 0;
-  if (lastOpened !== today) {
-    count += 1;
-    setRaw(KEYS.sessionCount, String(count));
-    setRaw(KEYS.lastOpened, today);
-  }
-  return count;
 }
 
 /* ---------- weekly GO BACK ---------- */
@@ -218,48 +196,6 @@ function flash(btn) {
   setTimeout(() => { btn.style.color = ""; }, 500);
 }
 
-/* ---------- today's lenses: compact control on FIELD ---------- */
-export function lensSummary(lenses, selectedIds) {
-  const out = lenses.filter((l) => selectedIds.indexOf(l.id) !== -1);
-  if (out.length === 0) return "NO LENSES OUT";
-  if (out.length === lenses.length) return "ALL LENSES OUT";
-  return out.map((l) => (l.focal ? l.focal + "mm" : l.name)).join(" · ");
-}
-
-function renderLensSummary() {
-  const btn = document.getElementById("lens-today-link");
-  if (btn) btn.textContent = "LENSES: " + lensSummary(getLenses(), loadSelectedLensIds());
-}
-
-/* ---------- today's lenses overlay ---------- */
-function renderLensOverlay(listEl) {
-  const selected = loadSelectedLensIds();
-  listEl.innerHTML = "";
-  getLenses().forEach((lens) => {
-    const label = document.createElement("label");
-    label.className = "lens-row";
-
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.className = "lens-checkbox";
-    checkbox.checked = selected.indexOf(lens.id) !== -1;
-    checkbox.addEventListener("change", () => {
-      const current = loadSelectedLensIds();
-      const idx = current.indexOf(lens.id);
-      if (checkbox.checked && idx === -1) current.push(lens.id);
-      if (!checkbox.checked && idx !== -1) current.splice(idx, 1);
-      saveSelectedLensIds(current);
-    });
-
-    const span = document.createElement("span");
-    span.textContent = lens.name;
-
-    label.appendChild(checkbox);
-    label.appendChild(span);
-    listEl.appendChild(label);
-  });
-}
-
 /* ---------- "what did you walk past?" ---------- */
 function checkWalkedPastBanner(bannerEl) {
   const logEntries = getLogEntries();
@@ -276,9 +212,6 @@ export function initLook(opts) {
   onViewShown((key) => { if (key === "look") seeGoBack(); });
   lookBodyEl = document.getElementById("look-body");
   const lookViewEl = document.getElementById("view-look");
-
-  document.getElementById("session-counter").textContent =
-    ordinalSuffix(bumpAndLoadSessionCount()) + " time out";
 
   document.getElementById("look-next-btn").addEventListener("click", () => {
     renderWheelPair();
@@ -352,20 +285,6 @@ export function initLook(opts) {
       ensureWakeLockForLook();
     }
   }, { passive: true });
-
-  /* today's lenses */
-  const overlayEl = document.getElementById("lens-overlay");
-  const overlayListEl = document.getElementById("lens-overlay-list");
-  document.getElementById("lens-today-link").addEventListener("click", () => {
-    renderLensOverlay(overlayListEl);
-    overlayEl.classList.add("active");
-  });
-  document.getElementById("lens-overlay-done-btn").addEventListener("click", () => {
-    overlayEl.classList.remove("active");
-    renderLensSummary();
-  });
-  renderLensSummary();
-  on("lenses-changed", renderLensSummary);
 
   /* walked-past banner */
   const bannerEl = document.getElementById("walked-banner");

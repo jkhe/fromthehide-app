@@ -70,9 +70,7 @@ export function closeAllOverlays() {
     if (btn) btn.click();
     sheet.classList.remove("active");
   });
-  const lensDone = document.querySelector(".lens-overlay.active #lens-overlay-done-btn");
-  if (lensDone) lensDone.click();
-  document.querySelectorAll(".swatch-full.active, .lens-overlay.active").forEach((el) => el.classList.remove("active"));
+  document.querySelectorAll(".swatch-full.active").forEach((el) => el.classList.remove("active"));
 }
 
 /* the bottom-menu item a view belongs to */

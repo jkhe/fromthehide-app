@@ -779,8 +779,7 @@ function showImportSummary(prepared) {
     plural(c.customLocations, "of your own locations", "of your own locations") + ", " + c.removedLocations + " removed from the list",
     plural(c.sessions, "location session", "location sessions") + " across " + plural(c.sessionPlaces, "place", "places"),
     plural(c.hides, "hide", "hides"),
-    plural(c.retired, "retired prompt", "retired prompts") + ", " + plural(c.notFit, "doesn't-fit pair", "doesn't-fit pairs"),
-    plural(c.timesOut, "time out", "times out")
+    plural(c.retired, "retired prompt", "retired prompts") + ", " + plural(c.notFit, "doesn't-fit pair", "doesn't-fit pairs")
   ].forEach((t) => ul.appendChild(el("li", "", t)));
   box.appendChild(ul);
   if (prepared.fromVersion === 0) {

@@ -90,8 +90,9 @@ await step("GO BACK shows the oldest unreturned entry", async () => {
   await shot(page, "01-goback");
 });
 
-await step("session counter and banner", async () => {
-  assert.match(await page.locator("#session-counter").innerText(), /^38th time out$/);
+await step("no session counter or lens picker on FIELD", async () => {
+  assert.equal(await page.locator("#session-counter").count(), 0);
+  assert.equal(await page.locator("#lens-today-link").count(), 0);
 });
 
 await step("draw prompts: random gives an axis-matched pair; swipe up draws too", async () => {
@@ -213,21 +214,9 @@ async function drawPaces(n) {
 }
 
 await step("lens edit changes the pace filter", async () => {
-  // today: only the Ricoh (reactive) -> no slow containers, no lens containers
-  await page.click("#lens-today-link");
-  const boxes = page.locator("#lens-overlay-list input");
-  const n = await boxes.count();
-  assert.equal(n, 5);
-  for (let i = 0; i < n; i++) {
-    const label = await page.locator("#lens-overlay-list label").nth(i).innerText();
-    const shouldBeOn = label === "Ricoh 28mm";
-    if ((await boxes.nth(i).isChecked()) !== shouldBeOn) await boxes.nth(i).click();
-  }
-  await shot(page, "04-lenses-today");
-  await page.click("#lens-overlay-done-btn");
-  let paces = await drawPaces(60);
-  assert.ok(!paces.has("slow"), "slow prompt drawn with only a reactive lens");
-  assert.ok(!paces.has("lens"), "lens container drawn with one lens");
+  // every lens counts as out: both paces and the lens containers are drawn
+  let paces = await drawPaces(80);
+  assert.ok(paces.has("reactive") && paces.has("slow"), "both paces drawn with every lens out");
 
   // edit the Ricoh to slow in Settings > Lenses
   await openSettings(page);
@@ -238,7 +227,6 @@ await step("lens edit changes the pace filter", async () => {
   assert.match(await page.locator("#settings-lenses").innerText(), /28MM · AF · SLOW/i);
   await closeSettings(page);
   paces = await drawPaces(60);
-  assert.ok(!paces.has("reactive"), "reactive prompt drawn with only a slow lens");
   assert.ok(paces.has("slow"));
 
   // LENS tab shows the record
@@ -510,7 +498,7 @@ await step("import into an empty phone: counts, then replace", async () => {
   assert.match(t, /6 log entries \(2 pairs\)/);
   assert.match(t, /4 location sessions across 3 places/);
   assert.match(t, /3 of your own locations, 3 removed/);
-  assert.match(t, /38 times out/);
+  assert.doesNotMatch(t, /times? out/);
   assert.match(t, /REPLACE is the simple choice/);
   await shot(p2, "19-import");
   await Promise.all([p2.waitForNavigation(), p2.locator(".import-summary button", { hasText: "REPLACE" }).click()]);

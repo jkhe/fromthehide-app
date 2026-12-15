@@ -25,16 +25,11 @@ export function newLensId() {
   return makeId("lens-");
 }
 
-/* Today's lenses: stored as lens ids. Nothing stored = every lens out. */
+/* Every lens counts as out: there is no longer a daily lens picker on FIELD,
+   so an old stored choice (KEYS.lensesToday, still carried in backups) is
+   not used for the draw. */
 export function loadSelectedLensIds() {
-  const lenses = getLenses();
-  const raw = getJSON(KEYS.lensesToday, null);
-  if (!Array.isArray(raw)) return lenses.map((l) => l.id);
-  return raw.filter((id) => lenses.some((l) => l.id === id));
-}
-
-export function saveSelectedLensIds(ids) {
-  setJSON(KEYS.lensesToday, ids);
+  return getLenses().map((l) => l.id);
 }
 
 export function activePaces() {
